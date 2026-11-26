@@ -1,0 +1,76 @@
+:root {
+  /* Carved Walnut Wood & Parchment Game UI Palette */
+  --wood-beam-top: #653f23;
+  --wood-beam-mid: #4c2e18;
+  --wood-beam-bot: #3a2110;
+  --wood-plaque: #38200f;
+  --wood-stroke: #241307;
+  --wood-rim-highlight: rgba(255, 222, 173, 0.28);
+
+  --parchment-light: #fbf5e6;
+  --parchment-base: #f4ead4;
+  --parchment-warm: #eadbc0;
+  --parchment-tab-idle: #dfd0b4;
+  --parchment-border: #bfa582;
+
+  /* Game Button & Banner Accents */
+  --amber-top: #ee9b38;
+  --amber-mid: #cf7219;
+  --amber-bot: #a9530c;
+  --amber-gold-soft: #fce8b2;
+  --amber-card-top: #fff6da;
+  --amber-card-bot: #fae29c;
+
+  --sage-banner-top: #3e613e;
+  --sage-banner-bot: #2c472d;
+  --sage-pill-bg: #659d58;
+  --sage-upgrade-top: #558c4c;
+  --sage-upgrade-bot: #3d6b36;
+
+  --berry-soft: #f6dcd6;
+  --berry-ink: #9e2f22;
+
+  /* Ink */
+  --ink-dark: #28180b;
+  --ink-mid: #5b422d;
+  --ink-muted: #7f6349;
+  --ink-cream: #fdf4e1;
+
+  /* Typography */
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Depth & Motion */
+  --shadow-board: 0 14px 32px rgba(14, 10, 4, 0.44), 0 3px 8px rgba(14, 10, 4, 0.28);
+  --shadow-pill: 0 3px 6px rgba(26, 14, 5, 0.28), inset 0 1px 0 rgba(255, 252, 244, 0.85);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::selection {
+  background: var(--amber-gold-soft);
+  color: var(--ink-dark);
+}
+
+:focus-visible {
+  outline: 2px solid #f5b947;
+  outline-offset: 2px;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: rgba(168, 140, 102, 0.2);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(124, 92, 58, 0.55);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(98, 68, 38, 0.78);
+}
