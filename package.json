@@ -1,0 +1,13 @@
+{
+  "name": "pati-nobeti",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kediler vs. Haşereler — Vanilla HTML5 Canvas 2D Kule Savunma Oyunu",
+  "scripts": {
+    "start": "node ./scripts/server.mjs --open",
+    "dev": "node ./scripts/server.mjs --open",
+    "serve": "node ./scripts/server.mjs",
+    "check": "node ./scripts/check.mjs"
+  }
+}
