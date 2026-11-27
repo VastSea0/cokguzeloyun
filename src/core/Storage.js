@@ -6,6 +6,8 @@ const DEFAULT_DATA = {
   settings: {
     volume: 0.7,
     muted: false,
+    musicEnabled: true,
+    musicVolume: 0.52,
     screenShake: true,
     floatingNumbers: true,
     autoWave: false,

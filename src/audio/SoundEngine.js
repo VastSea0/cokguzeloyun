@@ -1,6 +1,8 @@
+import { MusicEngine } from './MusicEngine.js';
+
 /**
- * Web Audio API tabanlı prosedürel ses sentezleyici.
- * 8 kedi türünün her biri ve tüm saha olayları için kulağı yormayan ses efektleri üretir.
+ * Web Audio API tabanlı prosedürel ses efektleri ve 8-Bit Flash tarzı arka plan müzik yöneticisi.
+ * 8 kedi türünün her biri, tüm saha olayları ve sahneye duyarlı chiptune müzikleri üretir.
  */
 export class SoundEngine {
   constructor() {
@@ -12,6 +14,7 @@ export class SoundEngine {
     this.volume = 0.7;
     this.muted = false;
     this.lastPlayedAt = new Map();
+    this.music = new MusicEngine(this);
   }
 
   ensureContext() {
@@ -39,6 +42,7 @@ export class SoundEngine {
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    this.music.ensureNodes();
     return true;
   }
 
@@ -74,6 +78,22 @@ export class SoundEngine {
   toggleMute() {
     this.setMuted(!this.muted);
     return this.muted;
+  }
+
+  setMusicEnabled(enabled) {
+    this.music.setEnabled(enabled);
+  }
+
+  setMusicVolume(vol) {
+    this.music.setVolume(vol);
+  }
+
+  setMusicState(state) {
+    this.music.setState(state);
+  }
+
+  updateMusic() {
+    this.music.update();
   }
 
   canTrigger(tag, minGapMs) {
