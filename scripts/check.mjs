@@ -27,15 +27,21 @@ for (const file of jsFiles) {
 }
 
 const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
-const gameJs = readFileSync(path.join(ROOT_DIR, 'src/core/Game.js'), 'utf8');
 const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
-const jsIds = [...gameJs.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]);
 
-for (const id of jsIds) {
-  if (!htmlIds.has(id)) {
-    console.error(`Eksik DOM id: #${id}`);
-    process.exit(1);
+const domConsumerFiles = ['src/core/Game.js', 'src/ui/MenuManager.js'];
+let totalBindings = 0;
+
+for (const rel of domConsumerFiles) {
+  const src = readFileSync(path.join(ROOT_DIR, rel), 'utf8');
+  const jsIds = [...src.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]);
+  totalBindings += jsIds.length;
+  for (const id of jsIds) {
+    if (!htmlIds.has(id)) {
+      console.error(`Eksik DOM id (${rel}): #${id}`);
+      process.exit(1);
+    }
   }
 }
 
-console.log(`Doğrulama başarılı: ${jsFiles.length} modül ve ${jsIds.length} arayüz bağlantısı kontrol edildi.`);
+console.log(`Doğrulama başarılı: ${jsFiles.length} modül ve ${totalBindings} arayüz bağlantısı kontrol edildi.`);

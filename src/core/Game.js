@@ -1,7 +1,11 @@
 import { CAT_ORDER, CAT_TYPES } from '../data/cats.js';
+import { MAPS } from '../data/maps.js';
+import { PEST_TYPES } from '../data/pests.js';
+import { DIFFICULTIES } from '../data/waves.js';
 import { SoundEngine } from '../audio/SoundEngine.js';
 import { Cat } from '../entities/Cat.js';
 import { Pest } from '../entities/Pest.js';
+import { Projectile } from '../entities/Projectile.js';
 import { drawCatPortrait } from '../render/CatSprites.js';
 import { EffectsManager } from '../render/Effects.js';
 import { drawPestPortrait } from '../render/PestSprites.js';
@@ -10,71 +14,81 @@ import {
   renderAllStaticHudIcons,
   renderAudioIcon,
   renderBotanicalBackdrop,
-  renderCatStatIcon,
   renderCostFishIcon,
   renderEndEmblem,
   renderPauseIcon,
 } from '../render/UIIcons.js';
+import { MenuManager } from '../ui/MenuManager.js';
 import { Economy } from './Economy.js';
 import { Grid, TILE_TYPES } from './Grid.js';
+import { Storage } from './Storage.js';
 import { WaveManager } from './WaveManager.js';
 
 const ENV_GUIDE_ITEMS = [
   {
     kind: 'path',
     title: 'Taş Patika',
-    desc: 'Haşerelerin izlediği yürüyüş rotası. Üzerine kedi yerleştirilemez; viraj kenarlarını tut!',
+    desc: 'Haşerelerin izlediği yürüyüş rotası. Üzerine kedi yerleştirilemez; viraj içlerini tut!',
   },
   {
     kind: 'home',
     title: 'Kiler Verandası',
-    desc: 'Süt ve mama kaselerinin bulunduğu hedef nokta. Ulaşan her haşere kiler canını azaltır.',
+    desc: 'Süt ve mama kaselerinin bulunduğu hedef nokta. Ulaşan haşereler can eksiltir.',
   },
   {
     kind: 'pond',
     title: 'Nilüfer Havuzu',
-    desc: 'Doğal bahçe süs havuzu. Yerleşime kapalıdır ancak mermiler ve bakışlar üzerinden geçer.',
+    desc: 'Yerleşime kapalıdır; menzilli atışlar ve uçan arılar üzerinden geçebilir.',
   },
   {
     kind: 'flowerbed',
     title: 'Çiçek Tarhı',
-    desc: 'Ahşap kasalı bahçe çiçekleri. Bu kareye kedi konulamaz, çevresindeki çimler açıktır.',
+    desc: 'Ahşap kasalı bahçe çiçekleri. Üzerine kedi konulamaz.',
   },
   {
     kind: 'stump',
     title: 'Ağaç Kütüğü',
-    desc: 'Eski bahçe kütüğü. Yerleşime kapalı doğal engel.',
+    desc: 'Doğal bahçe engeli. Çevresindeki çim karelere savunma kurulabilir.',
   },
 ];
 
 /**
- * Ana oyun denetleyicisi: simülasyon adımları, çarpışma çözümlemesi ve HUD etkileşimlerini koordine eder.
+ * Ana oyun denetleyicisi:
+ * Sahne/harita geçişleri, 8 kedi arketipi, 10 haşere mekaniği, şeffaf yükseltme ağacı ve yerel kayıtları yönetir.
  */
 export class Game {
   constructor() {
-    this.grid = new Grid(12, 8, 80);
+    this.storage = new Storage();
+    this.grid = new Grid(12, 8, 80, MAPS.courtyard);
     this.sound = new SoundEngine();
     this.effects = new EffectsManager();
     this.waveManager = new WaveManager();
     this.economy = new Economy({
-      initialFood: 160,
-      initialLives: 20,
+      initialFood: DIFFICULTIES.normal.startFood,
+      initialLives: DIFFICULTIES.normal.startLives,
       onChange: () => this.syncHudEconomy(),
     });
+
+    this.sound.setVolume(this.storage.settings.volume);
+    this.sound.setMuted(this.storage.settings.muted);
+    this.effects.enableShake = this.storage.settings.screenShake;
+    this.effects.enableFloatingNumbers = this.storage.settings.floatingNumbers;
 
     this.cats = [];
     this.pests = [];
     this.projectiles = [];
+    this.hazards = [];
 
     this.placingCatConfig = null;
     this.selectedCat = null;
     this.hoveredCell = null;
-    this.hoveringUpgradeBtn = false;
-    this.activeSidebarTab = 'cats'; // 'cats' | 'env'
+    this.activeSidebarTab = 'cats';
 
     this.speedMultiplier = 1;
     this.paused = false;
-    this.status = 'playing'; // 'playing' | 'victory' | 'gameover'
+    this.status = 'playing';
+    this.hasActiveMatch = false;
+    this.autoWaveTimer = 0;
 
     this.bannerTimeout = null;
     this.toastTimeout = null;
@@ -90,6 +104,8 @@ export class Game {
     this.buildEnvGuideUI();
     this.bindEvents();
     this.syncFullHud();
+
+    this.menuManager = new MenuManager(this);
   }
 
   collectDomRefs() {
@@ -113,6 +129,8 @@ export class Game {
       iconMouseRight: document.getElementById('iconMouseRight'),
       iconTips: document.getElementById('iconTips'),
 
+      openMenuBtn: document.getElementById('openMenuBtn'),
+      hudMapTitle: document.getElementById('hudMapTitle'),
       waveTitleLabel: document.getElementById('waveTitleLabel'),
       livesValue: document.getElementById('livesValue'),
       foodValue: document.getElementById('foodValue'),
@@ -134,8 +152,14 @@ export class Game {
       statusToast: document.getElementById('statusToast'),
 
       pauseOverlay: document.getElementById('pauseOverlay'),
+      pauseSubInfo: document.getElementById('pauseSubInfo'),
       resumeOverlayBtn: document.getElementById('resumeOverlayBtn'),
+      pauseCodexBtn: document.getElementById('pauseCodexBtn'),
+      pauseSettingsBtn: document.getElementById('pauseSettingsBtn'),
+      pauseRestartBtn: document.getElementById('pauseRestartBtn'),
+      pauseExitMenuBtn: document.getElementById('pauseExitMenuBtn'),
 
+      hudCodexBtn: document.getElementById('hudCodexBtn'),
       tipsBtn: document.getElementById('tipsBtn'),
       tipsOverlay: document.getElementById('tipsOverlay'),
       closeTipsBtn: document.getElementById('closeTipsBtn'),
@@ -149,6 +173,7 @@ export class Game {
       endStatLives: document.getElementById('endStatLives'),
       endRestartBtn: document.getElementById('endRestartBtn'),
       endlessBtn: document.getElementById('endlessBtn'),
+      endStageSelectBtn: document.getElementById('endStageSelectBtn'),
 
       tabCatsBtn: document.getElementById('tabCatsBtn'),
       tabEnvBtn: document.getElementById('tabEnvBtn'),
@@ -164,9 +189,10 @@ export class Game {
 
       placementPreviewView: document.getElementById('placementPreviewView'),
       previewCatName: document.getElementById('previewCatName'),
-      previewCatRole: document.getElementById('previewCatRole'),
+      previewTargetBadge: document.getElementById('previewTargetBadge'),
       previewCatDesc: document.getElementById('previewCatDesc'),
       previewStatGrid: document.getElementById('previewStatGrid'),
+      previewMasteryHint: document.getElementById('previewMasteryHint'),
       cancelPlacementBtn: document.getElementById('cancelPlacementBtn'),
 
       catInspectorView: document.getElementById('catInspectorView'),
@@ -174,15 +200,63 @@ export class Game {
       inspCatName: document.getElementById('inspCatName'),
       inspLevelBadge: document.getElementById('inspLevelBadge'),
       inspCatRole: document.getElementById('inspCatRole'),
+      inspBuffBadge: document.getElementById('inspBuffBadge'),
       inspStatGrid: document.getElementById('inspStatGrid'),
       priorityPills: document.getElementById('priorityPills'),
       closeInspectorBtn: document.getElementById('closeInspectorBtn'),
+
+      linearUpgradeBox: document.getElementById('linearUpgradeBox'),
+      nextUpgradeTitle: document.getElementById('nextUpgradeTitle'),
+      nextUpgradeDeltas: document.getElementById('nextUpgradeDeltas'),
+      nextUpgradeSummary: document.getElementById('nextUpgradeSummary'),
       upgradeCatBtn: document.getElementById('upgradeCatBtn'),
       upgradeBtnTitle: document.getElementById('upgradeBtnTitle'),
       upgradeBtnCost: document.getElementById('upgradeBtnCost'),
+
+      masteryChoiceBox: document.getElementById('masteryChoiceBox'),
+      specBtnA: document.getElementById('specBtnA'),
+      specTitleA: document.getElementById('specTitleA'),
+      specCostA: document.getElementById('specCostA'),
+      specDescA: document.getElementById('specDescA'),
+      specBtnB: document.getElementById('specBtnB'),
+      specTitleB: document.getElementById('specTitleB'),
+      specCostB: document.getElementById('specCostB'),
+      specDescB: document.getElementById('specDescB'),
+
+      maxLevelBox: document.getElementById('maxLevelBox'),
+      maxMasteryTitle: document.getElementById('maxMasteryTitle'),
+      maxMasteryDesc: document.getElementById('maxMasteryDesc'),
+
       sellCatBtn: document.getElementById('sellCatBtn'),
       sellBtnValue: document.getElementById('sellBtnValue'),
     };
+  }
+
+  startNewMatch(mapId = 'courtyard', difficultyId = 'normal') {
+    const mapCfg = MAPS[mapId] || MAPS.courtyard;
+    const diffCfg = DIFFICULTIES[difficultyId] || DIFFICULTIES.normal;
+
+    this.grid.loadMap(mapCfg);
+    this.renderer.bakeStaticGarden();
+
+    this.waveManager.setDifficulty(difficultyId);
+    this.economy.configureDifficulty(diffCfg);
+
+    this.hasActiveMatch = true;
+    this.dom.hudMapTitle.textContent = mapCfg.name;
+    this.restartGame(false);
+  }
+
+  applyAudioSettings({ volume, muted }) {
+    this.sound.setVolume(volume);
+    this.sound.setMuted(muted);
+    this.storage.updateSetting('volume', this.sound.volume);
+    this.storage.updateSetting('muted', this.sound.muted);
+
+    this.dom.volumeSlider.value = String(Math.round(this.sound.volume * 100));
+    this.dom.muteBtn.setAttribute('aria-pressed', String(this.sound.muted));
+    renderAudioIcon(this.dom.iconAudio, this.sound.muted);
+    this.updateVolumeSliderFill();
   }
 
   buildCatRosterUI() {
@@ -191,7 +265,6 @@ export class Game {
 
     for (const id of CAT_ORDER) {
       const cfg = CAT_TYPES[id];
-      const lv1 = cfg.levels[0];
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -199,43 +272,37 @@ export class Game {
       btn.dataset.catId = id;
       btn.setAttribute('role', 'option');
 
+      const portraitWrap = document.createElement('div');
+      portraitWrap.className = 'cat-portrait-wrap';
+
       const portrait = document.createElement('canvas');
       portrait.className = 'cat-slot-portrait';
-      portrait.width = 52;
-      portrait.height = 52;
-      drawCatPortrait(portrait.getContext('2d'), cfg, 1, 52, 52);
+      portrait.width = 44;
+      portrait.height = 44;
+      drawCatPortrait(portrait.getContext('2d'), cfg, 1, 44, 44);
+
+      const keyPip = document.createElement('span');
+      keyPip.className = 'cat-key-pip';
+      keyPip.textContent = cfg.key;
+      portraitWrap.append(portrait, keyPip);
 
       const info = document.createElement('div');
       info.className = 'cat-slot-info';
 
-      const topRow = document.createElement('div');
-      topRow.className = 'cat-slot-top';
-      topRow.innerHTML = `
-        <span class="cat-slot-name">${cfg.name}</span>
-        <span class="cat-slot-badge">[${cfg.key}]</span>
-      `;
+      const nameEl = document.createElement('span');
+      nameEl.className = 'cat-slot-name';
+      nameEl.textContent = cfg.name;
 
-      const roleSpan = document.createElement('span');
-      roleSpan.className = 'cat-slot-role';
-      roleSpan.textContent = cfg.role;
+      const roleEl = document.createElement('span');
+      roleEl.className = 'cat-slot-role';
+      roleEl.textContent = cfg.shortRole;
 
-      const statsRow = document.createElement('div');
-      statsRow.className = 'cat-slot-stats';
+      const bottomRow = document.createElement('div');
+      bottomRow.className = 'cat-slot-bottom';
 
-      const dmgIcon = document.createElement('canvas');
-      renderCatStatIcon(dmgIcon, 'damage');
-      const dmgStat = document.createElement('span');
-      dmgStat.className = 'mini-stat';
-      dmgStat.append(dmgIcon, document.createTextNode(`Hasar ${lv1.damage}`));
-
-      const rngIcon = document.createElement('canvas');
-      renderCatStatIcon(rngIcon, 'range');
-      const rngStat = document.createElement('span');
-      rngStat.className = 'mini-stat';
-      rngStat.append(rngIcon, document.createTextNode(`Menzil ${lv1.range} kr`));
-
-      statsRow.append(dmgStat, rngStat);
-      info.append(topRow, roleSpan, statsRow);
+      const airTag = document.createElement('span');
+      airTag.className = `cat-air-tag${cfg.canHitFlying ? '' : ' cat-air-tag--ground'}`;
+      airTag.textContent = cfg.canHitFlying ? 'Hava+Kara' : 'Kara';
 
       const costPill = document.createElement('div');
       costPill.className = 'cat-cost-pill';
@@ -245,7 +312,10 @@ export class Game {
       costNum.textContent = String(cfg.cost);
       costPill.append(fishIcon, costNum);
 
-      btn.append(portrait, info, costPill);
+      bottomRow.append(airTag, costPill);
+      info.append(nameEl, roleEl, bottomRow);
+
+      btn.append(portraitWrap, info);
       btn.addEventListener('click', () => {
         this.sound.ensureContext();
         this.togglePlacementSelection(id);
@@ -294,6 +364,7 @@ export class Game {
 
   updateVolumeSliderFill() {
     const pct = this.sound.muted ? 0 : Math.round(this.sound.volume * 100);
+    this.dom.volumeSlider.value = String(Math.round(this.sound.volume * 100));
     this.dom.volumeSlider.style.setProperty('--vol-pct', `${pct}%`);
   }
 
@@ -327,14 +398,18 @@ export class Game {
       this.cancelSelection();
     });
 
-    this.dom.tabCatsBtn.addEventListener('click', () => {
+    this.dom.openMenuBtn.addEventListener('click', () => {
       this.sound.ensureContext();
+      this.sound.playUiClick();
+      this.setPausedState(true);
+    });
+
+    this.dom.tabCatsBtn.addEventListener('click', () => {
       this.sound.playUiClick();
       this.switchSidebarTab('cats');
     });
 
     this.dom.tabEnvBtn.addEventListener('click', () => {
-      this.sound.ensureContext();
       this.sound.playUiClick();
       this.switchSidebarTab('env');
     });
@@ -355,8 +430,35 @@ export class Game {
     });
 
     this.dom.resumeOverlayBtn.addEventListener('click', () => {
+      this.sound.playUiClick();
+      this.setPausedState(false);
+    });
+
+    this.dom.pauseCodexBtn.addEventListener('click', () => {
+      this.sound.playUiClick();
+      this.menuManager.openCodex('game', 'cats');
+    });
+
+    this.dom.hudCodexBtn.addEventListener('click', () => {
       this.sound.ensureContext();
-      if (this.paused) this.togglePause();
+      this.sound.playUiClick();
+      this.setPausedState(true);
+      this.menuManager.openCodex('game', 'cats');
+    });
+
+    this.dom.pauseSettingsBtn.addEventListener('click', () => {
+      this.sound.playUiClick();
+      this.menuManager.openSettings('game');
+    });
+
+    this.dom.pauseRestartBtn.addEventListener('click', () => {
+      this.sound.playUiClick();
+      this.restartGame(true);
+    });
+
+    this.dom.pauseExitMenuBtn.addEventListener('click', () => {
+      this.sound.playUiClick();
+      this.menuManager.showScreen('mainMenu');
     });
 
     this.dom.tipsBtn.addEventListener('click', () => {
@@ -373,40 +475,36 @@ export class Game {
     this.dom.restartBtn.addEventListener('click', () => {
       this.sound.ensureContext();
       this.sound.playUiClick();
-      this.restartGame();
+      this.restartGame(true);
     });
 
     this.dom.endRestartBtn.addEventListener('click', () => {
-      this.sound.ensureContext();
       this.sound.playUiClick();
-      this.restartGame();
+      this.restartGame(true);
     });
 
     this.dom.endlessBtn.addEventListener('click', () => {
-      this.sound.ensureContext();
       this.sound.playUiClick();
       this.continueEndless();
     });
 
+    this.dom.endStageSelectBtn.addEventListener('click', () => {
+      this.sound.playUiClick();
+      this.hasActiveMatch = false;
+      this.menuManager.buildStageSelectUI();
+      this.menuManager.showScreen('stageSelect');
+    });
+
     this.dom.muteBtn.addEventListener('click', () => {
       this.sound.ensureContext();
-      const muted = this.sound.toggleMute();
-      this.dom.muteBtn.setAttribute('aria-pressed', String(muted));
-      renderAudioIcon(this.dom.iconAudio, muted);
-      this.updateVolumeSliderFill();
-      if (!muted) this.sound.playUiClick();
+      this.applyAudioSettings({ volume: this.sound.volume, muted: !this.sound.muted });
+      if (!this.sound.muted) this.sound.playUiClick();
     });
 
     this.dom.volumeSlider.addEventListener('input', (e) => {
       this.sound.ensureContext();
       const val = Number(e.target.value) / 100;
-      this.sound.setVolume(val);
-      if (val > 0 && this.sound.muted) {
-        this.sound.setMuted(false);
-        this.dom.muteBtn.setAttribute('aria-pressed', 'false');
-        renderAudioIcon(this.dom.iconAudio, false);
-      }
-      this.updateVolumeSliderFill();
+      this.applyAudioSettings({ volume: val, muted: val === 0 ? this.sound.muted : false });
     });
 
     this.dom.cancelPlacementBtn.addEventListener('click', () => {
@@ -428,19 +526,19 @@ export class Game {
       this.syncContextSidebar();
     });
 
-    this.dom.upgradeCatBtn.addEventListener('pointerenter', () => {
-      this.hoveringUpgradeBtn = true;
-      if (this.selectedCat) this.renderInspectorStats(this.selectedCat);
-    });
-
-    this.dom.upgradeCatBtn.addEventListener('pointerleave', () => {
-      this.hoveringUpgradeBtn = false;
-      if (this.selectedCat) this.renderInspectorStats(this.selectedCat);
-    });
-
     this.dom.upgradeCatBtn.addEventListener('click', () => {
       this.sound.ensureContext();
-      this.upgradeSelectedCat();
+      this.upgradeSelectedCatLinear();
+    });
+
+    this.dom.specBtnA.addEventListener('click', () => {
+      this.sound.ensureContext();
+      this.specializeSelectedCat('A');
+    });
+
+    this.dom.specBtnB.addEventListener('click', () => {
+      this.sound.ensureContext();
+      this.specializeSelectedCat('B');
     });
 
     this.dom.sellCatBtn.addEventListener('click', () => {
@@ -456,6 +554,13 @@ export class Game {
   }
 
   handleKeyDown(e) {
+    if (this.menuManager && this.menuManager.currentScreen !== 'game') {
+      if (e.key === 'Escape' && this.menuManager.currentScreen !== 'mainMenu') {
+        this.menuManager.showScreen(this.menuManager.returnScreen || 'mainMenu');
+      }
+      return;
+    }
+
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
 
     if (e.key === 'Escape') {
@@ -463,11 +568,15 @@ export class Game {
         this.dom.tipsOverlay.hidden = true;
         return;
       }
-      this.cancelSelection();
+      if (this.placingCatConfig || this.selectedCat) {
+        this.cancelSelection();
+        return;
+      }
+      this.togglePause();
       return;
     }
 
-    if (e.key >= '1' && e.key <= '4') {
+    if (e.key >= '1' && e.key <= '8') {
       const id = CAT_ORDER[Number(e.key) - 1];
       if (id) {
         this.sound.ensureContext();
@@ -491,7 +600,17 @@ export class Game {
 
     if ((e.key === 'e' || e.key === 'E' || e.key === 'u' || e.key === 'U') && this.selectedCat) {
       this.sound.ensureContext();
-      this.upgradeSelectedCat();
+      if (this.selectedCat.isReadyForSpecialization) {
+        this.specializeSelectedCat('A');
+      } else {
+        this.upgradeSelectedCatLinear();
+      }
+      return;
+    }
+
+    if ((e.key === 'r' || e.key === 'R') && this.selectedCat && this.selectedCat.isReadyForSpecialization) {
+      this.sound.ensureContext();
+      this.specializeSelectedCat('B');
       return;
     }
 
@@ -513,7 +632,7 @@ export class Game {
     } else {
       if (!this.economy.canAfford(cfg.cost)) {
         this.sound.playInvalid();
-        this.showToast(`${cfg.name} için yeterli Mama yok (${cfg.cost} Mama gerekli).`);
+        this.showToast(`${cfg.name} için ${cfg.cost} Mama gerekli!`);
         return;
       }
       this.placingCatConfig = cfg;
@@ -560,7 +679,7 @@ export class Game {
         const msg =
           tile.type === TILE_TYPES.PATH || tile.type === TILE_TYPES.HOME
             ? 'Taş patika üzerine kedi yerleştirilemez!'
-            : 'Bu bahçe köşesi dolu!';
+            : 'Bu bahçe karesi dolu!';
         this.showToast(msg);
         return;
       }
@@ -576,6 +695,7 @@ export class Game {
       this.grid.placeCat(col, row, cat);
       this.cats.push(cat);
 
+      this.recalculateSupportAuras();
       this.sound.playPlace();
       this.effects.spawnPlacementBurst(center.x, center.y, this.placingCatConfig.palette.coatLight);
 
@@ -595,26 +715,43 @@ export class Game {
     }
   }
 
-  upgradeSelectedCat() {
+  upgradeSelectedCatLinear() {
     const cat = this.selectedCat;
-    if (!cat || this.status !== 'playing') return;
+    if (!cat || this.status !== 'playing' || !cat.canUpgradeLinear()) return;
 
-    if (!cat.canUpgrade()) {
-      this.sound.playInvalid();
-      this.showToast(`${cat.config.name} zaten en yüksek seviyede!`);
-      return;
-    }
-
-    const cost = cat.nextStats.upgradeCost;
+    const cost = cat.nextLinearStats.upgradeCost;
     if (!this.economy.spend(cost)) {
       this.sound.playInvalid();
       this.showToast(`Geliştirme için ${cost} Mama gerekli.`);
       return;
     }
 
-    cat.upgrade();
-    this.sound.playUpgrade();
-    this.effects.spawnUpgradeBurst(cat.x, cat.y);
+    cat.upgradeLinear();
+    this.recalculateSupportAuras();
+    this.sound.playUpgrade(false);
+    this.effects.spawnUpgradeBurst(cat.x, cat.y, false);
+    this.showToast(`${cat.config.name} -> Sv. ${cat.level} (${cat.stats.title})!`);
+    this.syncContextSidebar();
+  }
+
+  specializeSelectedCat(branchKey) {
+    const cat = this.selectedCat;
+    if (!cat || this.status !== 'playing' || !cat.isReadyForSpecialization) return;
+
+    const spec = cat.config.specializations.find((s) => s.branch === branchKey);
+    if (!spec) return;
+
+    if (!this.economy.spend(spec.upgradeCost)) {
+      this.sound.playInvalid();
+      this.showToast(`${spec.title} uzmanlığı için ${spec.upgradeCost} Mama gerekli.`);
+      return;
+    }
+
+    cat.chooseSpecialization(branchKey);
+    this.recalculateSupportAuras();
+    this.sound.playUpgrade(true);
+    this.effects.spawnUpgradeBurst(cat.x, cat.y, true);
+    this.showToast(`Uzmanlık Açıldı: ${spec.title}!`);
     this.syncContextSidebar();
   }
 
@@ -627,6 +764,7 @@ export class Game {
     const idx = this.cats.indexOf(cat);
     if (idx !== -1) this.cats.splice(idx, 1);
 
+    this.recalculateSupportAuras();
     this.economy.earn(refund);
     this.sound.playSell();
     this.effects.spawnSellPuff(cat.x, cat.y);
@@ -636,9 +774,33 @@ export class Game {
     this.syncContextSidebar();
   }
 
+  recalculateSupportAuras() {
+    for (const c of this.cats) {
+      c.resetAuraBuffs();
+    }
+
+    const ts = this.grid.tileSize;
+    for (const src of this.cats) {
+      if (src.typeId !== 'ankara') continue;
+      const st = src.stats;
+      const rPx = st.range * ts;
+      const rSq = rPx * rPx;
+
+      for (const ally of this.cats) {
+        if (ally === src || ally.typeId === 'ankara') continue;
+        const dx = ally.x - src.x;
+        const dy = ally.y - src.y;
+        if (dx * dx + dy * dy <= rSq) {
+          ally.applyAuraBuff(st.buffRate, st.buffRange, st.buffDamage);
+        }
+      }
+    }
+  }
+
   startWave() {
     if (this.status !== 'playing' || this.waveManager.waveActive) return;
 
+    this.autoWaveTimer = 0;
     this.dom.tipsOverlay.hidden = true;
     if (this.paused) {
       this.setPausedState(false);
@@ -667,6 +829,7 @@ export class Game {
     this.dom.pauseBtn.setAttribute('aria-pressed', String(this.paused));
     this.dom.pauseLabel.textContent = this.paused ? 'Devam' : 'Durdur';
     renderPauseIcon(this.dom.iconPause, this.paused);
+    this.dom.pauseSubInfo.textContent = `${this.grid.mapName} · ${this.waveManager.difficulty.label} Zorluk · ${this.waveManager.currentWaveNumber}. Dalga`;
     this.dom.pauseOverlay.hidden = !this.paused;
   }
 
@@ -677,7 +840,7 @@ export class Game {
     this.setPausedState(!this.paused);
   }
 
-  restartGame() {
+  restartGame(showNotice = true) {
     this.grid.reset();
     this.economy.reset();
     this.waveManager.reset();
@@ -686,28 +849,38 @@ export class Game {
     this.cats.length = 0;
     this.pests.length = 0;
     this.projectiles.length = 0;
+    this.hazards.length = 0;
 
     this.placingCatConfig = null;
     this.selectedCat = null;
     this.status = 'playing';
+    this.autoWaveTimer = 0;
 
     this.dom.tipsOverlay.hidden = true;
     this.dom.endOverlay.hidden = true;
     this.setPausedState(false);
 
     this.syncFullHud();
-    this.showToast('Bahçe savunması sıfırlandı. Kedilerini yerleştir!');
+    if (showNotice) {
+      this.showToast('Bahçe savunması sıfırlandı. Kedilerini yerleştir!');
+    }
   }
 
   continueEndless() {
     this.waveManager.enableEndlessMode();
     this.status = 'playing';
+    this.hasActiveMatch = true;
     this.dom.endOverlay.hidden = true;
     this.syncFullHud();
     this.showToast('Sonsuz Nöbet başladı! Bakalım kaç dalga dayanabileceksin?');
   }
 
   tick(dt) {
+    if (this.menuManager && this.menuManager.currentScreen !== 'game') {
+      this.menuManager.tickDiorama(dt);
+      return;
+    }
+
     const tipsOpen = !this.dom.tipsOverlay.hidden;
     if (this.status === 'playing' && !this.paused && !tipsOpen) {
       const steps = this.speedMultiplier;
@@ -723,13 +896,41 @@ export class Game {
   }
 
   simulateStep(dt) {
-    this.waveManager.update(dt, (pestConfig, hpScale) => {
-      this.pests.push(new Pest(pestConfig, this.grid.waypoints, hpScale));
+    if (!this.waveManager.waveActive && this.autoWaveTimer > 0) {
+      this.autoWaveTimer -= dt;
+      if (this.autoWaveTimer <= 0) {
+        this.startWave();
+      }
+    }
+
+    this.waveManager.update(dt, (pestConfig, hpScale, speedScale) => {
+      this.pests.push(new Pest(pestConfig, this.grid.waypoints, hpScale, speedScale));
     });
+
+    this.recalculateSupportAuras();
+    for (const cat of this.cats) {
+      if (cat.typeId === 'ankara') {
+        const rPx = cat.getRangePx(this.grid.tileSize);
+        for (const pest of this.pests) {
+          if (pest.hasStealth && Math.hypot(pest.x - cat.x, pest.y - cat.y) <= rPx) {
+            pest.reveal(0.6);
+          }
+        }
+      }
+    }
+
+    this.updateGroundHazards(dt);
+
+    const pestCallbacks = {
+      onBossRally: (boss) => this.handleBossRally(boss),
+      onBleedTick: (pest, tickDmg, ownerCat) => {
+        this.damagePest(pest, tickDmg, ownerCat, { ignoreArmor: 1, isDoT: true });
+      },
+    };
 
     for (let i = this.pests.length - 1; i >= 0; i--) {
       const pest = this.pests[i];
-      pest.update(dt);
+      pest.update(dt, pestCallbacks);
 
       if (pest.dead) {
         this.pests.splice(i, 1);
@@ -771,16 +972,83 @@ export class Game {
 
     if (this.waveManager.isSpawningComplete() && this.pests.length === 0) {
       const result = this.waveManager.completeCurrentWave();
-      this.economy.earn(result.clearBonus);
+      let extraCalicoFood = 0;
+      for (const cat of this.cats) {
+        if (cat.typeId === 'calico' && cat.stats.waveEndBonus) {
+          extraCalicoFood += cat.stats.waveEndBonus;
+          this.effects.spawnFloatingText(
+            cat.x,
+            cat.y - 22,
+            `+${cat.stats.waveEndBonus}`,
+            '#7ef79a'
+          );
+        }
+      }
+
+      const totalWaveBonus = result.clearBonus + extraCalicoFood;
+      this.economy.earn(totalWaveBonus);
       this.sound.playReward(true);
+
+      this.storage.recordMatchProgress({
+        mapId: this.grid.mapId,
+        waveReached: result.finishedWave.number,
+        killsDelta: 0,
+        won: result.reachedCampaignVictory,
+        difficultyId: this.waveManager.difficulty.id,
+      });
 
       if (result.reachedCampaignVictory) {
         this.triggerEndState(true);
       } else {
+        const extraNote = extraCalicoFood > 0 ? ` (+${extraCalicoFood} Calico Bereketi)` : '';
         this.showToast(
-          `${result.finishedWave.number}. Dalga temizlendi! +${result.clearBonus} Mama ödülü`
+          `${result.finishedWave.number}. Dalga temizlendi! +${totalWaveBonus} Mama${extraNote}`
         );
+        if (this.storage.settings.autoWave) {
+          this.autoWaveTimer = 1.5;
+        }
         this.syncFullHud();
+      }
+    }
+  }
+
+  updateGroundHazards(dt) {
+    for (let i = this.hazards.length - 1; i >= 0; i--) {
+      const hz = this.hazards[i];
+      hz.life -= dt;
+      hz.tickAccum += dt;
+
+      if (hz.tickAccum >= 0.25) {
+        hz.tickAccum -= 0.25;
+        const tickDamage = Math.max(1, Math.round(hz.dps * 0.25));
+
+        for (const pest of this.pests) {
+          if (pest.dead || pest.reachedGoal || pest.flying) continue;
+          if (Math.hypot(pest.x - hz.x, pest.y - hz.y) <= hz.radius + pest.radius) {
+            pest.applySlow(hz.slowFactor, 0.5);
+            pest.applyCatnipMark(hz.goldBonus, 1.8);
+            this.damagePest(pest, tickDamage, hz.ownerCat, {
+              ignoreArmor: 0.65,
+              armorShred: hz.armorMelt > 0 ? 1 : 0,
+              isDoT: true,
+            });
+          }
+        }
+      }
+
+      if (hz.life <= 0) {
+        this.hazards.splice(i, 1);
+      }
+    }
+  }
+
+  handleBossRally(boss) {
+    this.sound.playBossRoar();
+    this.effects.spawnBossRoar(boss.x, boss.y, 160);
+    for (const p of this.pests) {
+      if (p.dead || p.reachedGoal) continue;
+      if (Math.hypot(p.x - boss.x, p.y - boss.y) <= 165) {
+        p.rallyBoostTimer = 2.6;
       }
     }
   }
@@ -788,40 +1056,49 @@ export class Game {
   createCombatContext() {
     return {
       pests: this.pests,
+      waveActive: this.waveManager.waveActive,
+      pathPoints: this.grid.getPathTileCenters(),
       tileSize: this.grid.tileSize,
       worldWidth: this.grid.width,
       worldHeight: this.grid.height,
       sound: this.sound,
       spawnProjectile: (proj) => this.projectiles.push(proj),
-      resolveMeleeSlash: (cat, primaryTarget) => this.resolveMeleeSlash(cat, primaryTarget),
+      resolveMeleeSlash: (cat, primary, dmg) => this.resolveMeleeSlash(cat, primary, dmg),
       resolveYarnImpact: (proj) => this.resolveYarnImpact(proj),
+      resolveThornImpact: (proj) => this.resolveThornImpact(proj),
       resolveMortarImpact: (proj) => this.resolveMortarImpact(proj),
+      resolveTrapLand: (proj) => this.resolveTrapLand(proj),
+      resolveSupportPulse: (cat, dmg) => this.resolveSupportPulse(cat, dmg),
       resolvePierceHit: (proj, pest) => this.resolvePierceHit(proj, pest),
+      resolveChainLightning: (cat, primary, dmg) => this.resolveChainLightning(cat, primary, dmg),
     };
   }
 
-  resolveMeleeSlash(cat, primaryTarget) {
+  resolveMeleeSlash(cat, primaryTarget, baseDmg) {
     const stats = cat.stats;
     const isCrit = Math.random() < (stats.critChance || 0);
-    const dmg = isCrit ? Math.round(stats.damage * 1.6) : stats.damage;
+    const critMult = stats.critMult || 1.65;
+    const dmg = isCrit ? Math.round(baseDmg * critMult) : baseDmg;
+    const spin = Boolean(stats.spinSlash);
 
     this.effects.spawnClawSlash(
       cat.x,
       cat.y,
       cat.angle,
-      cat.getRangePx(this.grid.tileSize) * 0.46,
+      spin ? stats.cleaveRadius : cat.getRangePx(this.grid.tileSize) * 0.46,
       cat.swipeSide,
       isCrit,
-      cat.level
+      cat.level,
+      spin
     );
 
-    const strikeCenterX = cat.x + Math.cos(cat.angle) * 28;
-    const strikeCenterY = cat.y + Math.sin(cat.angle) * 28;
-    const maxTargets = cat.level >= 3 ? 4 : 3;
+    const strikeCenterX = spin ? cat.x : cat.x + Math.cos(cat.angle) * 28;
+    const strikeCenterY = spin ? cat.y : cat.y + Math.sin(cat.angle) * 28;
+    const maxTargets = stats.maxTargets || 3;
 
     const hitCandidates = [primaryTarget];
     for (const pest of this.pests) {
-      if (pest === primaryTarget || pest.dead || pest.reachedGoal) continue;
+      if (pest === primaryTarget || pest.dead || pest.reachedGoal || pest.flying) continue;
       const d = Math.hypot(pest.x - strikeCenterX, pest.y - strikeCenterY);
       if (d <= stats.cleaveRadius + pest.radius) {
         hitCandidates.push(pest);
@@ -829,8 +1106,10 @@ export class Game {
     }
 
     hitCandidates.slice(0, maxTargets).forEach((pest, index) => {
-      const mult = index === 0 ? 1 : 0.75;
-      this.damagePest(pest, Math.round(dmg * mult), cat);
+      const mult = index === 0 || spin ? 1 : 0.78;
+      this.damagePest(pest, Math.round(dmg * mult), cat, {
+        ignoreArmor: stats.armorIgnore || 0,
+      });
     });
   }
 
@@ -839,6 +1118,7 @@ export class Game {
 
     if (proj.target && !proj.target.dead && !proj.target.reachedGoal) {
       proj.target.applySlow(proj.slowFactor, proj.slowDuration);
+      if (proj.stunDuration > 0) proj.target.applyStun(proj.stunDuration);
       this.damagePest(proj.target, proj.damage, proj.ownerCat);
     }
 
@@ -847,11 +1127,22 @@ export class Game {
         if (pest === proj.target || pest.dead || pest.reachedGoal) continue;
         const d = Math.hypot(pest.x - proj.x, pest.y - proj.y);
         if (d <= proj.splashRadius + pest.radius) {
-          pest.applySlow(proj.slowFactor * 0.85, proj.slowDuration * 0.85);
-          this.damagePest(pest, Math.round(proj.damage * 0.55), proj.ownerCat);
+          pest.applySlow(proj.slowFactor * 0.88, proj.slowDuration * 0.88);
+          if (proj.stunDuration > 0) pest.applyStun(proj.stunDuration * 0.7);
+          this.damagePest(pest, Math.round(proj.damage * 0.58), proj.ownerCat);
         }
       }
     }
+  }
+
+  resolveThornImpact(proj) {
+    if (!proj.target || proj.target.dead || proj.target.reachedGoal) return;
+    const t = proj.target;
+    t.applyBleed(proj.bleedDps, proj.bleedDuration, proj.ownerCat);
+    if (proj.exposeBonus > 0) {
+      t.applyExpose(proj.exposeBonus, proj.bleedDuration);
+    }
+    this.damagePest(t, proj.damage, proj.ownerCat, { ignoreArmor: 0.35 });
   }
 
   resolveMortarImpact(proj) {
@@ -859,23 +1150,119 @@ export class Game {
     this.effects.spawnMortarExplosion(proj.x, proj.y, proj.splashRadius);
 
     for (const pest of this.pests) {
-      if (pest.dead || pest.reachedGoal) continue;
+      if (pest.dead || pest.reachedGoal || pest.flying) continue;
       const d = Math.hypot(pest.x - proj.x, pest.y - proj.y);
       if (d <= proj.splashRadius + pest.radius) {
-        const falloff = d <= proj.splashRadius * 0.5 ? 1 : 0.72;
+        const falloff = d <= proj.splashRadius * 0.52 ? 1 : 0.74;
         pest.applyStun(proj.stunDuration);
         this.damagePest(pest, Math.round(proj.damage * falloff), proj.ownerCat, {
           armorShred: proj.armorShred,
         });
       }
     }
+
+    if (proj.clusterCount > 0 && !proj.isClusterChild) {
+      for (let i = 0; i < proj.clusterCount; i++) {
+        const a = (Math.PI * 2 * i) / proj.clusterCount + 0.4;
+        this.projectiles.push(
+          new Projectile({
+            kind: 'mortar',
+            ownerCat: proj.ownerCat,
+            x: proj.x,
+            y: proj.y,
+            targetX: proj.x + Math.cos(a) * 52,
+            targetY: proj.y + Math.sin(a) * 52,
+            flightTime: 0.25,
+            damage: Math.round(proj.damage * 0.45),
+            splashRadius: 52,
+            armorShred: 3,
+            stunDuration: 0.12,
+            isClusterChild: true,
+          })
+        );
+      }
+    }
+  }
+
+  resolveTrapLand(proj) {
+    if (this.hazards.length >= 6) {
+      this.hazards.shift();
+    }
+    this.hazards.push({
+      x: proj.x,
+      y: proj.y,
+      ownerCat: proj.ownerCat,
+      radius: proj.trapRadius,
+      life: proj.trapDuration,
+      dps: proj.damage,
+      slowFactor: proj.trapSlow,
+      goldBonus: proj.trapGoldBonus,
+      armorMelt: proj.trapArmorMelt,
+      tickAccum: 0.2,
+    });
+  }
+
+  resolveSupportPulse(cat, dmg) {
+    const rPx = cat.getRangePx(this.grid.tileSize);
+    const pulseStun = cat.stats.pulseStun || 0;
+    this.effects.spawnSupportPulse(cat.x, cat.y, rPx, pulseStun > 0);
+
+    for (const pest of this.pests) {
+      if (pest.dead || pest.reachedGoal) continue;
+      if (Math.hypot(pest.x - cat.x, pest.y - cat.y) <= rPx + pest.radius) {
+        pest.reveal(3.0);
+        if (pulseStun > 0) {
+          pest.applyStun(pulseStun);
+          pest.applySlow(0.35, 1.5);
+        }
+        this.damagePest(pest, dmg, cat, { ignoreArmor: 0.5 });
+      }
+    }
   }
 
   resolvePierceHit(proj, pest) {
     this.effects.spawnPierceSpark(pest.x, pest.y, proj.angle);
-    this.damagePest(pest, proj.damage, proj.ownerCat, {
+    let dmg = proj.damage;
+    if (proj.bossAirBonus > 0 && (pest.isBoss || pest.flying)) {
+      dmg = Math.round(dmg * (1 + proj.bossAirBonus));
+    }
+    this.damagePest(pest, dmg, proj.ownerCat, {
       ignoreArmor: proj.armorIgnore,
     });
+  }
+
+  resolveChainLightning(cat, primaryTarget, baseDmg) {
+    const st = cat.stats;
+    const chainPoints = [{ x: cat.x, y: cat.y }];
+    const visited = new Set();
+    let current = primaryTarget;
+
+    for (let hop = 0; hop < st.chainCount && current; hop++) {
+      visited.add(current.id);
+      chainPoints.push({ x: current.x, y: current.y });
+
+      const falloff = Math.max(0.65, 1 - hop * 0.06);
+      if (st.zapStun) current.applyStun(st.zapStun);
+      this.damagePest(current, Math.round(baseDmg * falloff), cat, {
+        ignoreArmor: st.armorIgnore || 0.5,
+      });
+
+      let nextBest = null;
+      let bestDist = st.chainRange;
+      for (const candidate of this.pests) {
+        if (candidate.dead || candidate.reachedGoal || candidate.isStealthed || visited.has(candidate.id)) {
+          continue;
+        }
+        const d = Math.hypot(candidate.x - current.x, candidate.y - current.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          nextBest = candidate;
+        }
+      }
+      current = nextBest;
+    }
+
+    this.effects.spawnChainLightning(chainPoints, Boolean(st.zapStun));
   }
 
   damagePest(pest, rawDamage, ownerCat, damageOptions = {}) {
@@ -883,16 +1270,48 @@ export class Game {
     if (res.dealt <= 0) return;
 
     if (res.killed) {
+      const rewardEarned = pest.getRewardAmount();
       if (ownerCat) ownerCat.kills += 1;
-      this.economy.earn(pest.reward);
+      this.economy.earn(rewardEarned);
       this.economy.recordKill();
+      this.storage.recordMatchProgress({
+        mapId: this.grid.mapId,
+        waveReached: this.waveManager.currentWaveNumber,
+        killsDelta: 1,
+        won: false,
+      });
+
       this.sound.playPestDefeat(pest.isBoss);
-      this.effects.spawnPestDefeat(pest.x, pest.y, pest);
+      this.effects.spawnPestDefeat(pest.x, pest.y, pest, rewardEarned);
+
+      if (pest.spawnOnDeath) {
+        const childCfg = PEST_TYPES[pest.spawnOnDeath.type];
+        if (childCfg) {
+          for (let c = 0; c < pest.spawnOnDeath.count; c++) {
+            const jitter = (c - 1) * 12;
+            this.pests.push(
+              new Pest(
+                childCfg,
+                this.grid.waypoints,
+                this.waveManager.difficulty.hpMult,
+                this.waveManager.difficulty.speedMult,
+                {
+                  x: pest.x + Math.cos(pest.angle) * jitter,
+                  y: pest.y + Math.sin(pest.angle) * jitter,
+                  waypointIndex: pest.waypointIndex,
+                  pathProgress: Math.max(0, pest.pathProgress + jitter),
+                  angle: pest.angle,
+                }
+              )
+            );
+          }
+        }
+      }
 
       if (this.selectedCat && this.selectedCat === ownerCat) {
-        this.dom.inspCatRole.textContent = `${ownerCat.config.role} · ${ownerCat.kills} Av`;
+        this.dom.inspCatRole.textContent = `${ownerCat.config.shortRole} · ${ownerCat.kills} Av`;
       }
-    } else {
+    } else if (!damageOptions.isDoT) {
       this.sound.playHit(res.resisted);
       this.effects.spawnPestHit(pest.x, pest.y, pest.palette.body, res.resisted);
     }
@@ -900,20 +1319,20 @@ export class Game {
 
   triggerEndState(isVictory) {
     this.status = isVictory ? 'victory' : 'gameover';
+    this.hasActiveMatch = false;
     this.placingCatConfig = null;
     this.selectedCat = null;
 
     if (isVictory) {
       this.sound.playVictory();
       this.dom.endTitle.textContent = 'Bahçe Kurtuldu!';
-      this.dom.endMessage.textContent =
-        'Kedilerin tüm haşere ordusunu püskürttü. Kilerdeki süt ve balıklar güvende!';
+      this.dom.endMessage.textContent = `${this.grid.mapName} haritasında 15 dalganın tamamı püskürtüldü!`;
       this.dom.endlessBtn.hidden = false;
     } else {
       this.sound.playGameOver();
       this.dom.endTitle.textContent = 'Kiler İstilaya Uğradı!';
       this.dom.endMessage.textContent =
-        'Haşereler verandayı aşmayı başardı. Yeni bir savunma dizilimiyle tekrar dene!';
+        'Haşereler verandayı aşmayı başardı. Kedi dizilimini ve uzmanlıkları değiştirerek tekrar dene!';
       this.dom.endlessBtn.hidden = true;
     }
 
@@ -964,7 +1383,7 @@ export class Game {
     }
 
     if (this.selectedCat) {
-      this.syncUpgradeButtonState(this.selectedCat);
+      this.syncUpgradeControls(this.selectedCat);
     }
   }
 
@@ -1035,7 +1454,7 @@ export class Game {
     this.dom.intelHeading.textContent = this.waveManager.waveActive
       ? `Aktif: ${waveCfg.number}. Dalga`
       : `Sıradaki: ${waveCfg.number}. Dalga`;
-    this.dom.waveRewardTag.textContent = `+${waveCfg.clearBonus} Mama Ödülü`;
+    this.dom.waveRewardTag.textContent = `+${waveCfg.clearBonus} Mama`;
     this.dom.intelDescription.textContent = waveCfg.description;
 
     const summary = this.waveManager.getWavePreviewSummary(waveCfg);
@@ -1047,13 +1466,16 @@ export class Game {
 
       const cnv = document.createElement('canvas');
       cnv.className = 'pest-preview-canvas';
-      cnv.width = 38;
-      cnv.height = 38;
-      drawPestPortrait(cnv.getContext('2d'), pestConfig, 38, 38);
+      cnv.width = 36;
+      cnv.height = 36;
+      drawPestPortrait(cnv.getContext('2d'), pestConfig, 36, 36);
 
       const copy = document.createElement('div');
       copy.innerHTML = `
-        <span class="pest-preview-name">${pestConfig.name}</span>
+        <div class="pest-name-line">
+          <span class="pest-preview-name">${pestConfig.name}</span>
+          <span class="pest-tag-chip">${pestConfig.tag}</span>
+        </div>
         <span class="pest-preview-trait">${pestConfig.trait}</span>
       `;
 
@@ -1069,14 +1491,21 @@ export class Game {
   renderPlacementPreview(cfg) {
     const st = cfg.levels[0];
     this.dom.previewCatName.textContent = cfg.name;
-    this.dom.previewCatRole.textContent = cfg.role;
+    this.dom.previewTargetBadge.textContent = cfg.canHitFlying ? 'Kara + Hava' : 'Yalnızca Kara';
     this.dom.previewCatDesc.textContent = cfg.description;
 
     this.dom.previewStatGrid.innerHTML = `
       <div class="stat-cell"><dt>Hasar</dt><dd>${st.damage}</dd></div>
-      <div class="stat-cell"><dt>Saldırı Hızı</dt><dd>${st.fireRate.toFixed(2)} / sn</dd></div>
-      <div class="stat-cell"><dt>Menzil</dt><dd>${st.range.toFixed(2)} kare</dd></div>
-      <div class="stat-cell"><dt>Uzmanlık</dt><dd>${st.specialLabel}</dd></div>
+      <div class="stat-cell"><dt>Hız</dt><dd>${st.fireRate.toFixed(2)}/sn</dd></div>
+      <div class="stat-cell"><dt>Menzil</dt><dd>${st.range.toFixed(2)} kr</dd></div>
+      <div class="stat-cell"><dt>Temel Güç</dt><dd>${st.specialLabel}</dd></div>
+    `;
+
+    const [spA, spB] = cfg.specializations;
+    this.dom.previewMasteryHint.innerHTML = `
+      <strong>Sv.4 Uzmanlık Yolları:</strong><br/>
+      • <strong>4A ${spA.title}:</strong> ${spA.specialLabel}<br/>
+      • <strong>4B ${spB.title}:</strong> ${spB.specialLabel}
     `;
   }
 
@@ -1085,15 +1514,30 @@ export class Game {
       this.dom.inspectorPortrait.getContext('2d'),
       cat.config,
       cat.level,
-      52,
-      52
+      48,
+      48
     );
 
     this.dom.inspCatName.textContent = cat.config.name;
-    this.dom.inspLevelBadge.textContent = `Sv. ${cat.level} / 3`;
-    this.dom.inspCatRole.textContent = `${cat.config.role} · ${cat.kills} Av`;
+    this.dom.inspLevelBadge.textContent =
+      cat.level === 4 ? `Sv. 4${cat.specBranch} Uzman` : `Sv. ${cat.level} / 4`;
+    this.dom.inspCatRole.textContent = `${cat.config.shortRole} · ${cat.kills} Av`;
 
-    this.renderInspectorStats(cat);
+    if (cat.isBuffed) {
+      this.dom.inspBuffBadge.hidden = false;
+      this.dom.inspBuffBadge.textContent = `+${Math.round(cat.auraRateBonus * 100)}% Hız Aurası`;
+    } else {
+      this.dom.inspBuffBadge.hidden = true;
+    }
+
+    const st = cat.stats;
+    const effRange = (st.range * (1 + cat.auraRangeBonus)).toFixed(2);
+    this.dom.inspStatGrid.innerHTML = `
+      <div class="stat-cell"><dt>Hasar</dt><dd>${cat.effectiveDamage}</dd></div>
+      <div class="stat-cell"><dt>Hız</dt><dd>${cat.effectiveFireRate.toFixed(2)}/s</dd></div>
+      <div class="stat-cell"><dt>Menzil</dt><dd>${effRange} kr</dd></div>
+      <div class="stat-cell"><dt>Hedef</dt><dd>${cat.config.canHitFlying ? 'Hava+Kara' : 'Kara'}</dd></div>
+    `;
 
     const pills = this.dom.priorityPills.querySelectorAll('[data-priority]');
     pills.forEach((pill) => {
@@ -1102,42 +1546,52 @@ export class Game {
       pill.setAttribute('aria-checked', String(active));
     });
 
-    this.syncUpgradeButtonState(cat);
+    this.syncUpgradeControls(cat);
     this.dom.sellBtnValue.textContent = `+${cat.sellValue} Mama`;
   }
 
-  renderInspectorStats(cat) {
-    const st = cat.stats;
-    const next = this.hoveringUpgradeBtn && cat.canUpgrade() ? cat.nextStats : null;
+  syncUpgradeControls(cat) {
+    if (cat.canUpgradeLinear()) {
+      const cur = cat.stats;
+      const nxt = cat.nextLinearStats;
 
-    const dmgDelta = next ? `<span class="stat-delta">+${next.damage - st.damage}</span>` : '';
-    const rateDelta = next
-      ? `<span class="stat-delta">+${(next.fireRate - st.fireRate).toFixed(2)}</span>`
-      : '';
-    const rangeDelta = next
-      ? `<span class="stat-delta">+${(next.range - st.range).toFixed(2)}</span>`
-      : '';
+      this.dom.linearUpgradeBox.hidden = false;
+      this.dom.masteryChoiceBox.hidden = true;
+      this.dom.maxLevelBox.hidden = true;
 
-    this.dom.inspStatGrid.innerHTML = `
-      <div class="stat-cell"><dt>Hasar</dt><dd>${st.damage}${dmgDelta}</dd></div>
-      <div class="stat-cell"><dt>Saldırı Hızı</dt><dd>${st.fireRate.toFixed(2)}/sn${rateDelta}</dd></div>
-      <div class="stat-cell"><dt>Menzil</dt><dd>${st.range.toFixed(2)} kr${rangeDelta}</dd></div>
-      <div class="stat-cell"><dt>Özellik</dt><dd>${next ? next.specialLabel : st.specialLabel}</dd></div>
-    `;
-  }
+      this.dom.nextUpgradeTitle.textContent = `Sv. ${nxt.level} · ${nxt.title}`;
+      this.dom.nextUpgradeDeltas.textContent = `Hasar ${cur.damage}→${nxt.damage} · Menzil ${cur.range}→${nxt.range}`;
+      this.dom.nextUpgradeSummary.textContent = nxt.upgradeSummary;
 
-  syncUpgradeButtonState(cat) {
-    if (!cat.canUpgrade()) {
-      this.dom.upgradeCatBtn.disabled = true;
-      this.dom.upgradeBtnTitle.textContent = 'Azami Seviye';
-      this.dom.upgradeBtnCost.textContent = 'Sv. 3';
+      const affordable = this.economy.canAfford(nxt.upgradeCost);
+      this.dom.upgradeCatBtn.disabled = !affordable;
+      this.dom.upgradeBtnTitle.textContent = `Sv. ${nxt.level} Geliştir (E)`;
+      this.dom.upgradeBtnCost.textContent = `${nxt.upgradeCost} Mama`;
       return;
     }
 
-    const cost = cat.nextStats.upgradeCost;
-    const canAfford = this.economy.canAfford(cost);
-    this.dom.upgradeCatBtn.disabled = !canAfford;
-    this.dom.upgradeBtnTitle.textContent = `Sv. ${cat.level + 1} Geliştir (E)`;
-    this.dom.upgradeBtnCost.textContent = `${cost} Mama`;
+    if (cat.isReadyForSpecialization) {
+      const [spA, spB] = cat.config.specializations;
+      this.dom.linearUpgradeBox.hidden = true;
+      this.dom.masteryChoiceBox.hidden = false;
+      this.dom.maxLevelBox.hidden = true;
+
+      this.dom.specTitleA.textContent = `A) ${spA.title}`;
+      this.dom.specCostA.textContent = `${spA.upgradeCost} M`;
+      this.dom.specDescA.textContent = spA.upgradeSummary;
+      this.dom.specBtnA.disabled = !this.economy.canAfford(spA.upgradeCost);
+
+      this.dom.specTitleB.textContent = `B) ${spB.title}`;
+      this.dom.specCostB.textContent = `${spB.upgradeCost} M`;
+      this.dom.specDescB.textContent = spB.upgradeSummary;
+      this.dom.specBtnB.disabled = !this.economy.canAfford(spB.upgradeCost);
+      return;
+    }
+
+    this.dom.linearUpgradeBox.hidden = true;
+    this.dom.masteryChoiceBox.hidden = true;
+    this.dom.maxLevelBox.hidden = false;
+    this.dom.maxMasteryTitle.textContent = `Sv. 4${cat.specBranch} · ${cat.stats.title}`;
+    this.dom.maxMasteryDesc.textContent = cat.stats.upgradeSummary;
   }
 }
