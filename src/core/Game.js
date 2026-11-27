@@ -16,6 +16,7 @@ import {
   renderBotanicalBackdrop,
   renderCostFishIcon,
   renderEndEmblem,
+  renderMusicIcon,
   renderPauseIcon,
 } from '../render/UIIcons.js';
 import { MenuManager } from '../ui/MenuManager.js';
@@ -71,6 +72,10 @@ export class Game {
 
     this.sound.setVolume(this.storage.settings.volume);
     this.sound.setMuted(this.storage.settings.muted);
+    this.sound.setMusicEnabled(this.storage.settings.musicEnabled !== false);
+    this.sound.setMusicVolume(
+      typeof this.storage.settings.musicVolume === 'number' ? this.storage.settings.musicVolume : 0.52
+    );
     this.effects.enableShake = this.storage.settings.screenShake;
     this.effects.enableFloatingNumbers = this.storage.settings.floatingNumbers;
 
@@ -101,7 +106,11 @@ export class Game {
 
     renderBotanicalBackdrop(this.dom.backdropCanvas);
     window.addEventListener('resize', () => renderBotanicalBackdrop(this.dom.backdropCanvas));
-    renderAllStaticHudIcons(this.dom, { paused: this.paused, muted: this.sound.muted });
+    renderAllStaticHudIcons(this.dom, {
+      paused: this.paused,
+      muted: this.sound.muted,
+      musicActive: this.sound.music.enabled && !this.sound.muted,
+    });
     this.updateVolumeSliderFill();
 
     this.buildCatRosterUI();
@@ -110,6 +119,14 @@ export class Game {
     this.syncFullHud();
 
     this.menuManager = new MenuManager(this);
+
+    // Tarayıcı otomatik çalma politikasına uyumlu: ilk etkileşimde 8-bit müziği uyandır
+    const unlockAudio = () => {
+      this.sound.ensureContext();
+      this.syncMusicDirector();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
   }
 
   get waveActive() {
@@ -129,6 +146,7 @@ export class Game {
       iconStartWave: document.getElementById('iconStartWave'),
       iconPause: document.getElementById('iconPause'),
       iconRestart: document.getElementById('iconRestart'),
+      iconHudMusic: document.getElementById('iconHudMusic'),
       iconAudio: document.getElementById('iconAudio'),
       iconTabCats: document.getElementById('iconTabCats'),
       iconTabEnv: document.getElementById('iconTabEnv'),
@@ -151,6 +169,7 @@ export class Game {
       pauseBtn: document.getElementById('pauseBtn'),
       pauseLabel: document.getElementById('pauseLabel'),
       restartBtn: document.getElementById('restartBtn'),
+      hudMusicBtn: document.getElementById('hudMusicBtn'),
       muteBtn: document.getElementById('muteBtn'),
       volumeSlider: document.getElementById('volumeSlider'),
 
@@ -271,7 +290,30 @@ export class Game {
     this.dom.volumeSlider.value = String(Math.round(this.sound.volume * 100));
     this.dom.muteBtn.setAttribute('aria-pressed', String(this.sound.muted));
     renderAudioIcon(this.dom.iconAudio, this.sound.muted);
+    this.syncMusicIcons();
     this.updateVolumeSliderFill();
+  }
+
+  applyMusicSettings({ enabled, musicVolume }) {
+    if (typeof enabled === 'boolean') {
+      this.sound.setMusicEnabled(enabled);
+      this.storage.updateSetting('musicEnabled', enabled);
+    }
+    if (typeof musicVolume === 'number') {
+      this.sound.setMusicVolume(musicVolume);
+      this.storage.updateSetting('musicVolume', this.sound.music.musicVolume);
+    }
+    this.syncMusicIcons();
+    if (this.menuManager) {
+      this.menuManager.syncMenuMutePill();
+      this.menuManager.syncSettingsControls();
+    }
+  }
+
+  syncMusicIcons() {
+    const active = this.sound.music.enabled && !this.sound.muted;
+    this.dom.hudMusicBtn.setAttribute('aria-pressed', String(active));
+    renderMusicIcon(this.dom.iconHudMusic, active);
   }
 
   buildCatRosterUI() {
@@ -524,6 +566,13 @@ export class Game {
       this.menuManager.navigateTo('stageSelect', { biome: this.grid.biome });
     });
 
+    this.dom.hudMusicBtn.addEventListener('click', () => {
+      this.sound.ensureContext();
+      const nextEnabled = !this.sound.music.enabled;
+      this.applyMusicSettings({ enabled: nextEnabled });
+      if (nextEnabled && !this.sound.muted) this.sound.playUiClick();
+    });
+
     this.dom.muteBtn.addEventListener('click', () => {
       this.sound.ensureContext();
       this.applyAudioSettings({ volume: this.sound.volume, muted: !this.sound.muted });
@@ -640,6 +689,14 @@ export class Game {
     if ((e.key === 'r' || e.key === 'R') && this.selectedCat && this.selectedCat.isReadyForSpecialization) {
       this.sound.ensureContext();
       this.specializeSelectedCat('B');
+      return;
+    }
+
+    if (e.key === 'm' || e.key === 'M') {
+      this.sound.ensureContext();
+      const nextEnabled = !this.sound.music.enabled;
+      this.applyMusicSettings({ enabled: nextEnabled });
+      this.showToast(nextEnabled ? '8-Bit Müzik Açıldı' : '8-Bit Müzik Kapatıldı');
       return;
     }
 
@@ -904,7 +961,27 @@ export class Game {
     this.showToast('Sonsuz Nöbet başladı!');
   }
 
+  syncMusicDirector() {
+    const inMenu = this.menuManager && this.menuManager.currentScreen !== 'game';
+    if (inMenu) {
+      this.sound.setMusicState({ track: 'menu', intensity: 'full', muffled: false });
+      this.sound.updateMusic();
+      return;
+    }
+
+    const bossAlive = this.pests.some((p) => p.isBoss && !p.dead && !p.reachedGoal);
+    const biomeTrack = this.grid.biome === 'garden' ? 'garden' : 'siege';
+    const track = bossAlive ? 'boss' : biomeTrack;
+    const intensity = this.waveManager.waveActive ? 'full' : 'calm';
+    const muffled = Boolean(this.paused || this.status !== 'playing');
+
+    this.sound.setMusicState({ track, intensity, muffled });
+    this.sound.updateMusic();
+  }
+
   tick(dt) {
+    this.syncMusicDirector();
+
     if (this.menuManager) {
       this.menuManager.updateTransition(dt);
       if (this.menuManager.currentScreen !== 'game') {

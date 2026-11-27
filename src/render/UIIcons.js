@@ -295,6 +295,7 @@ export function renderAllStaticHudIcons(dom, state = {}) {
 
   renderPauseIcon(dom.iconPause, Boolean(state.paused));
   renderAudioIcon(dom.iconAudio, Boolean(state.muted));
+  renderMusicIcon(dom.iconHudMusic, Boolean(state.musicActive));
 }
 
 export function renderPauseIcon(canvas, isPaused) {
@@ -312,6 +313,47 @@ export function renderPauseIcon(canvas, isPaused) {
       ctx.roundRect(3.2, 2.8, 3.1, 9.4, 1);
       ctx.roundRect(8.7, 2.8, 3.1, 9.4, 1);
       ctx.fill();
+    }
+  });
+}
+
+export function renderMusicIcon(canvas, isActive = true) {
+  setupHiDPICanvas(canvas, 20, 20, (ctx) => {
+    const ink = isActive ? '#3d2514' : '#7f6750';
+    ctx.fillStyle = ink;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // İkili onaltılık nota sapları ve üst kiriş
+    ctx.beginPath();
+    ctx.moveTo(7.2, 14.2);
+    ctx.lineTo(7.2, 5.2);
+    ctx.lineTo(15.6, 3.6);
+    ctx.lineTo(15.6, 12.6);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(7.2, 7.6);
+    ctx.lineTo(15.6, 6.0);
+    ctx.stroke();
+
+    // Nota başları
+    ctx.beginPath();
+    ctx.ellipse(5.3, 14.6, 2.7, 2.0, -0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(13.7, 13.0, 2.7, 2.0, -0.32, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (!isActive) {
+      ctx.strokeStyle = '#b83b2b';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(3.5, 16.5);
+      ctx.lineTo(16.8, 3.5);
+      ctx.stroke();
     }
   });
 }

@@ -44,6 +44,12 @@
   flex-wrap: wrap;
 }
 
+.hero-audio-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .hero-ledger-bar {
   display: inline-flex;
   align-items: center;

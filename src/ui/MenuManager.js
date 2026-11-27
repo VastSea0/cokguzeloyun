@@ -10,7 +10,7 @@ import { EffectsManager } from '../render/Effects.js';
 import { drawPest, drawPestPortrait } from '../render/PestSprites.js';
 import { Renderer } from '../render/Renderer.js';
 import { SceneTransition } from '../render/SceneTransition.js';
-import { drawPawShape, renderAudioIcon, setupHiDPICanvas } from '../render/UIIcons.js';
+import { drawPawShape, renderAudioIcon, renderMusicIcon, setupHiDPICanvas } from '../render/UIIcons.js';
 
 const PEST_COUNTER_TIPS = {
   ant: 'Çevik Tekir, Gürbüz Sarman ve Alacalı Calico sıkışık karınca kollarını hızla biçer.',
@@ -85,6 +85,9 @@ export class MenuManager {
       dioramaCanvas: document.getElementById('menuDioramaCanvas'),
       transitionCanvas: document.getElementById('transitionCanvas'),
       menuHeroCrest: document.getElementById('menuHeroCrest'),
+      iconMenuMusic: document.getElementById('iconMenuMusic'),
+      menuMusicBtn: document.getElementById('menuMusicBtn'),
+      menuMusicLabel: document.getElementById('menuMusicLabel'),
       iconMenuAudio: document.getElementById('iconMenuAudio'),
       menuQuickMuteBtn: document.getElementById('menuQuickMuteBtn'),
       menuQuickMuteLabel: document.getElementById('menuQuickMuteLabel'),
@@ -130,6 +133,9 @@ export class MenuManager {
       setVolumeLabel: document.getElementById('setVolumeLabel'),
       setMuteToggle: document.getElementById('setMuteToggle'),
       setTestSoundBtn: document.getElementById('setTestSoundBtn'),
+      setMusicSlider: document.getElementById('setMusicSlider'),
+      setMusicVolLabel: document.getElementById('setMusicVolLabel'),
+      setMusicToggle: document.getElementById('setMusicToggle'),
       setShakeToggle: document.getElementById('setShakeToggle'),
       setNumbersToggle: document.getElementById('setNumbersToggle'),
       setAutoWaveToggle: document.getElementById('setAutoWaveToggle'),
@@ -247,6 +253,11 @@ export class MenuManager {
   syncMenuMutePill() {
     renderAudioIcon(this.dom.iconMenuAudio, this.sound.muted);
     this.dom.menuQuickMuteLabel.textContent = this.sound.muted ? 'Sessiz' : 'Ses Açık';
+
+    const musicOn = this.sound.music.enabled && !this.sound.muted;
+    renderMusicIcon(this.dom.iconMenuMusic, musicOn);
+    this.dom.menuMusicBtn.setAttribute('aria-pressed', String(musicOn));
+    this.dom.menuMusicLabel.textContent = musicOn ? '8-Bit Müzik' : 'Müzik Kapalı';
   }
 
   /**
@@ -310,6 +321,13 @@ export class MenuManager {
   }
 
   bindMenuEvents() {
+    this.dom.menuMusicBtn.addEventListener('click', () => {
+      this.sound.ensureContext();
+      const next = !this.sound.music.enabled;
+      this.game.applyMusicSettings({ enabled: next });
+      if (next && !this.sound.muted) this.sound.playUiClick();
+    });
+
     this.dom.menuQuickMuteBtn.addEventListener('click', () => {
       this.sound.ensureContext();
       this.game.applyAudioSettings({ volume: this.sound.volume, muted: !this.sound.muted });
@@ -436,6 +454,22 @@ export class MenuManager {
     this.dom.setTestSoundBtn.addEventListener('click', () => {
       this.sound.ensureContext();
       this.sound.playUpgrade(false);
+    });
+
+    this.dom.setMusicSlider.addEventListener('input', (e) => {
+      this.sound.ensureContext();
+      const pct = Number(e.target.value);
+      this.game.applyMusicSettings({
+        musicVolume: pct / 100,
+        enabled: pct > 0 ? true : this.sound.music.enabled,
+      });
+    });
+
+    this.dom.setMusicToggle.addEventListener('click', () => {
+      this.sound.ensureContext();
+      const next = !this.sound.music.enabled;
+      this.game.applyMusicSettings({ enabled: next });
+      if (next && !this.sound.muted) this.sound.playUiClick();
     });
 
     this.dom.setShakeToggle.addEventListener('click', () => {
@@ -1026,6 +1060,12 @@ export class MenuManager {
 
     this.dom.setMuteToggle.textContent = this.sound.muted ? 'Sesi Aç' : 'Sessize Al';
     this.dom.setMuteToggle.setAttribute('aria-pressed', String(this.sound.muted));
+
+    const mPct = Math.round(this.sound.music.musicVolume * 100);
+    this.dom.setMusicSlider.value = String(mPct);
+    this.dom.setMusicSlider.style.setProperty('--vol-pct', `${this.sound.music.enabled ? mPct : 0}%`);
+    this.dom.setMusicVolLabel.textContent = this.sound.music.enabled ? `%${mPct}` : 'Kapalı';
+    setToggleBtn(this.dom.setMusicToggle, this.sound.music.enabled);
 
     setToggleBtn(this.dom.setShakeToggle, s.screenShake);
     setToggleBtn(this.dom.setNumbersToggle, s.floatingNumbers);

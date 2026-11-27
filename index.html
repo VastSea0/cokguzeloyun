@@ -39,10 +39,17 @@
         </div>
       </div>
 
-      <button type="button" class="hud-pill-btn" id="menuQuickMuteBtn" title="Menü sesini aç/kapat">
-        <canvas id="iconMenuAudio" width="20" height="20" aria-hidden="true"></canvas>
-        <span id="menuQuickMuteLabel">Ses Açık</span>
-      </button>
+      <div class="hero-audio-cluster">
+        <button type="button" class="hud-pill-btn" id="menuMusicBtn" title="8-bit müziği aç/kapat">
+          <canvas id="iconMenuMusic" width="20" height="20" aria-hidden="true"></canvas>
+          <span id="menuMusicLabel">8-Bit Müzik</span>
+        </button>
+
+        <button type="button" class="hud-pill-btn" id="menuQuickMuteBtn" title="Tüm sesleri aç/kapat">
+          <canvas id="iconMenuAudio" width="20" height="20" aria-hidden="true"></canvas>
+          <span id="menuQuickMuteLabel">Ses Açık</span>
+        </button>
+      </div>
     </div>
 
     <div class="hero-main-grid">
@@ -175,12 +182,23 @@
             <div class="setting-row">
               <div class="setting-row-label">
                 <strong>Ses Seviyesi (<span id="setVolumeLabel">%70</span>)</strong>
-                <span>Web Audio API sentez efektleri</span>
+                <span>Genel ses efektleri ve ana çıkış</span>
               </div>
               <div class="setting-inline-controls">
                 <input type="range" id="setVolumeSlider" class="volume-slider" min="0" max="100" value="70" />
                 <button type="button" class="hud-pill-btn" id="setMuteToggle">Sessize Al</button>
                 <button type="button" class="hud-pill-btn" id="setTestSoundBtn">Test</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-row-label">
+                <strong>8-Bit Arka Plan Müziği (<span id="setMusicVolLabel">%52</span>)</strong>
+                <span>Flash oyun tarzı 4 kanallı dinamik chiptune müzik</span>
+              </div>
+              <div class="setting-inline-controls">
+                <input type="range" id="setMusicSlider" class="volume-slider" min="0" max="100" value="52" />
+                <button type="button" class="hud-pill-btn" id="setMusicToggle" aria-pressed="true">Açık</button>
               </div>
             </div>
 
@@ -222,6 +240,7 @@
               <li><span>Seçili Kediyi Geliştir (veya Sv.4A Dalı)</span><kbd>E</kbd></li>
               <li><span>Seçili Kedide Sv.4B Uzmanlık Dalı</span><kbd>R</kbd></li>
               <li><span>Seçili Kediyi Geri Çağır (%70 İade)</span><kbd>S</kbd></li>
+              <li><span>8-Bit Arka Plan Müziğini Aç / Kapat</span><kbd>M</kbd></li>
               <li><span>Dalgayı Başlat / Oyunu Durdur</span><kbd>Boşluk</kbd></li>
             </ul>
           </div>
@@ -295,8 +314,11 @@
           <span>Yeniden</span>
         </button>
 
-        <div class="audio-pill" aria-label="Ses ayarları">
-          <button type="button" class="mute-icon-btn" id="muteBtn" aria-pressed="false" title="Sesi Aç / Kapat">
+        <div class="audio-pill" aria-label="Ses ve müzik ayarları">
+          <button type="button" class="mute-icon-btn" id="hudMusicBtn" aria-pressed="true" title="8-Bit Müziği Aç / Kapat (M)">
+            <canvas id="iconHudMusic" width="19" height="19" aria-hidden="true"></canvas>
+          </button>
+          <button type="button" class="mute-icon-btn" id="muteBtn" aria-pressed="false" title="Tüm Sesleri Aç / Kapat">
             <canvas id="iconAudio" width="20" height="20" aria-hidden="true"></canvas>
           </button>
           <input

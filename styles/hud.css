@@ -236,12 +236,17 @@
   appearance: none;
   border: none;
   background: transparent;
-  padding: 3px;
+  padding: 2px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   border-radius: 50%;
+  transition: transform 0.12s var(--ease-arrive);
+}
+
+.mute-icon-btn:hover {
+  transform: scale(1.1);
 }
 
 .volume-slider {
