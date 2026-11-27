@@ -1,12 +1,14 @@
 import { Particle } from '../entities/Particle.js';
 
 /**
- * Görsel geri bildirim yöneticisi:
- * Pençe kavisleri (ve 360° kasırga), darbe halkaları, zincirleme statik yıldırımlar,
- * mırıldama ses halkaları, parçacıklar ve ekran sarsıntısı.
+ * Görsel geri bildirim ve illüstratif efekt yöneticisi:
+ * Zemin izleri (kozalak krateri, reçine lekesi, pati izi), seviye atlama ışık sütunları,
+ * pençe kavisleri (ve 360° kasırga), yıldız patlamalı kritik vuruşlar, zincirleme yıldırımlar ve sarsıntı.
  */
 export class EffectsManager {
   constructor() {
+    this.decals = [];
+    this.pillars = [];
     this.particles = [];
     this.slashes = [];
     this.rings = [];
@@ -24,6 +26,8 @@ export class EffectsManager {
   }
 
   reset() {
+    this.decals.length = 0;
+    this.pillars.length = 0;
     this.particles.length = 0;
     this.slashes.length = 0;
     this.rings.length = 0;
@@ -48,71 +52,101 @@ export class EffectsManager {
     this.triggerShake(6.5, 0.32);
   }
 
+  addGroundDecal(decal) {
+    if (this.decals.length >= 28) {
+      this.decals.shift();
+    }
+    this.decals.push(decal);
+  }
+
   spawnPlacementBurst(x, y, coatColor = '#f5e6cc') {
+    this.addGroundDecal({
+      kind: 'pawLanding',
+      x,
+      y: y + 3,
+      radius: 26,
+      color: 'rgba(255, 244, 214, 0.55)',
+      life: 0.9,
+      maxLife: 0.9,
+    });
+
     this.rings.push({
       x,
       y,
-      startRadius: 12,
-      endRadius: 42,
+      startRadius: 10,
+      endRadius: 46,
       color: '#f8ecd4',
-      lineWidth: 2.8,
-      life: 0.34,
-      maxLife: 0.34,
+      lineWidth: 3.0,
+      life: 0.36,
+      maxLife: 0.36,
     });
 
-    for (let i = 0; i < 12; i++) {
-      const a = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.3;
-      const spd = 45 + Math.random() * 55;
-      const isFur = i % 3 === 0;
+    for (let i = 0; i < 14; i++) {
+      const a = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.25;
+      const spd = 48 + Math.random() * 58;
+      const isLeaf = i % 3 === 0;
+      const isFur = i % 3 === 1;
       this.particles.push(
         new Particle({
           x: x + Math.cos(a) * 8,
           y: y + Math.sin(a) * 8,
           vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd - (isFur ? 18 : 0),
-          size: isFur ? 5.5 : 6.5,
+          vy: Math.sin(a) * spd - (isLeaf ? 24 : 8),
+          size: isLeaf ? 6.2 : isFur ? 5.5 : 6.0,
           endSize: 1,
-          color: isFur ? coatColor : '#e8d7b9',
-          alpha: 0.88,
-          life: isFur ? 0.52 : 0.38,
-          drag: 3.6,
+          color: isLeaf ? '#7ec247' : isFur ? coatColor : '#e8d7b9',
+          alpha: 0.92,
+          life: isLeaf ? 0.58 : 0.4,
+          drag: 3.4,
           rotation: a,
-          spin: (Math.random() - 0.5) * 6,
-          shape: isFur ? 'fur' : 'circle',
+          spin: (Math.random() - 0.5) * 7,
+          shape: isLeaf ? 'leaf' : isFur ? 'fur' : 'circle',
         })
       );
     }
   }
 
-  spawnUpgradeBurst(x, y, isMastery = false) {
+  spawnUpgradeBurst(x, y, isMastery = false, branch = 'A') {
+    const accent = isMastery && branch === 'B' ? '#6be0ff' : isMastery ? '#ffe066' : '#f5c84c';
+
+    this.pillars.push({
+      x,
+      y,
+      radius: isMastery ? 34 : 25,
+      height: isMastery ? 96 : 68,
+      color: accent,
+      life: isMastery ? 0.58 : 0.44,
+      maxLife: isMastery ? 0.58 : 0.44,
+    });
+
     this.rings.push({
       x,
       y,
       startRadius: 10,
-      endRadius: isMastery ? 64 : 50,
-      color: isMastery ? '#ffe066' : '#f2c14e',
-      lineWidth: isMastery ? 4.2 : 3.2,
-      life: 0.46,
-      maxLife: 0.46,
+      endRadius: isMastery ? 68 : 52,
+      color: accent,
+      lineWidth: isMastery ? 4.4 : 3.2,
+      life: 0.48,
+      maxLife: 0.48,
     });
 
-    const count = isMastery ? 20 : 14;
+    const count = isMastery ? 22 : 14;
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count;
-      const spd = 55 + Math.random() * (isMastery ? 90 : 65);
+      const spd = 55 + Math.random() * (isMastery ? 95 : 65);
       this.particles.push(
         new Particle({
           x,
           y,
           vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd - 20,
-          size: isMastery ? 6 : 5,
-          endSize: 0.5,
-          color: i % 2 === 0 ? '#f6cf65' : '#7fe0a0',
-          alpha: 0.95,
-          life: 0.52,
-          drag: 2.8,
-          shape: 'shard',
+          vy: Math.sin(a) * spd - 24,
+          size: isMastery ? 6.8 : 5.4,
+          endSize: 0.6,
+          color: i % 2 === 0 ? accent : '#86ebaa',
+          alpha: 0.96,
+          life: 0.56,
+          drag: 2.7,
+          shape: i % 3 === 0 ? 'starburst' : 'shard',
           rotation: a,
           spin: 5,
         })
@@ -121,21 +155,35 @@ export class EffectsManager {
   }
 
   spawnSellPuff(x, y) {
-    for (let i = 0; i < 10; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = 30 + Math.random() * 45;
+    this.rings.push({
+      x,
+      y,
+      startRadius: 24,
+      endRadius: 6,
+      color: '#efe2ca',
+      lineWidth: 2.2,
+      life: 0.26,
+      maxLife: 0.26,
+    });
+
+    for (let i = 0; i < 12; i++) {
+      const a = (Math.PI * 2 * i) / 12;
+      const spd = 32 + Math.random() * 48;
       this.particles.push(
         new Particle({
           x,
           y,
           vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd,
-          size: 7,
+          vy: Math.sin(a) * spd - 10,
+          size: i % 2 === 0 ? 7.2 : 5.4,
           endSize: 1,
-          color: '#efe2ca',
-          alpha: 0.8,
-          life: 0.34,
-          drag: 3.5,
+          color: i % 2 === 0 ? '#f3e5cc' : '#85ba48',
+          alpha: 0.85,
+          life: 0.38,
+          drag: 3.4,
+          shape: i % 2 === 0 ? 'circle' : 'leaf',
+          rotation: a,
+          spin: 4,
         })
       );
     }
@@ -149,12 +197,35 @@ export class EffectsManager {
       radius,
       side,
       fullCircle,
-      color: isCrit ? '#ffd369' : '#fff8e7',
-      glowColor: isCrit ? '#df7626' : '#d99b4e',
-      life: fullCircle ? 0.24 : 0.19,
-      maxLife: fullCircle ? 0.24 : 0.19,
+      isCrit,
+      color: isCrit ? '#ffe47a' : '#fff9eb',
+      glowColor: isCrit ? '#e66c1f' : '#d99b4e',
+      life: fullCircle ? 0.26 : 0.2,
+      maxLife: fullCircle ? 0.26 : 0.2,
       doubleClaw: level >= 3,
     });
+
+    if (isCrit) {
+      const sx = x + Math.cos(angle) * (radius * 0.72);
+      const sy = y + Math.sin(angle) * (radius * 0.72);
+      this.particles.push(
+        new Particle({
+          x: sx,
+          y: sy,
+          vx: 0,
+          vy: -8,
+          size: 11,
+          endSize: 2,
+          color: '#ffe066',
+          alpha: 0.98,
+          life: 0.24,
+          drag: 2,
+          rotation: angle,
+          spin: 6,
+          shape: 'starburst',
+        })
+      );
+    }
   }
 
   spawnSupportPulse(x, y, radius, isHeavy = false) {
@@ -165,22 +236,53 @@ export class EffectsManager {
       endRadius: radius,
       color: isHeavy ? '#7ce8ff' : '#ffe699',
       lineWidth: isHeavy ? 3.8 : 2.6,
-      life: 0.42,
-      maxLife: 0.42,
+      life: 0.44,
+      maxLife: 0.44,
     });
+
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6;
+      this.particles.push(
+        new Particle({
+          x: x + Math.cos(a) * 18,
+          y: y + Math.sin(a) * 18,
+          vx: Math.cos(a) * 38,
+          vy: Math.sin(a) * 38 - 14,
+          size: 5.2,
+          endSize: 1.2,
+          color: isHeavy ? '#9ef0ff' : '#ffe89c',
+          alpha: 0.88,
+          life: 0.42,
+          drag: 2.2,
+          shape: 'starburst',
+          rotation: a,
+          spin: 4,
+        })
+      );
+    }
   }
 
   spawnBossRoar(x, y, radius = 150) {
-    this.triggerShake(3.2, 0.22);
+    this.triggerShake(3.4, 0.24);
     this.rings.push({
       x,
       y,
       startRadius: 18,
       endRadius: radius,
       color: '#f58231',
-      lineWidth: 3.6,
-      life: 0.48,
-      maxLife: 0.48,
+      lineWidth: 4.0,
+      life: 0.5,
+      maxLife: 0.5,
+    });
+    this.rings.push({
+      x,
+      y,
+      startRadius: 10,
+      endRadius: radius * 0.68,
+      color: '#ffd166',
+      lineWidth: 2.4,
+      life: 0.38,
+      maxLife: 0.38,
     });
   }
 
@@ -191,9 +293,9 @@ export class EffectsManager {
       startRadius: 10,
       endRadius: radius,
       color: '#5cf2a6',
-      lineWidth: 2.5,
-      life: 0.4,
-      maxLife: 0.4,
+      lineWidth: 2.6,
+      life: 0.42,
+      maxLife: 0.42,
     });
     for (let i = 0; i < 6; i++) {
       const a = (Math.PI * 2 * i) / 6;
@@ -202,13 +304,14 @@ export class EffectsManager {
           x: x + Math.cos(a) * 14,
           y: y + Math.sin(a) * 14,
           vx: Math.cos(a) * 20,
-          vy: -28,
-          size: 3.6,
+          vy: -30,
+          size: 4.4,
           endSize: 0.8,
           color: '#7bf7ba',
-          alpha: 0.9,
-          life: 0.42,
+          alpha: 0.92,
+          life: 0.44,
           drag: 2.0,
+          shape: 'starburst',
         })
       );
     }
@@ -219,18 +322,18 @@ export class EffectsManager {
       segments: [[{ x: fromX, y: fromY }, { x: toX, y: toY }]],
       color: '#d9fff8',
       glowColor: '#3fd4b8',
-      life: 0.22,
-      maxLife: 0.22,
+      life: 0.24,
+      maxLife: 0.24,
     });
     this.rings.push({
       x: toX,
       y: toY,
       startRadius: 6,
-      endRadius: 28,
+      endRadius: 30,
       color: '#52e0c4',
-      lineWidth: 2.6,
-      life: 0.3,
-      maxLife: 0.3,
+      lineWidth: 2.8,
+      life: 0.32,
+      maxLife: 0.32,
     });
   }
 
@@ -238,15 +341,15 @@ export class EffectsManager {
     if (points.length < 2) return;
     const segments = [];
     for (let i = 0; i < points.length - 1; i++) {
-      segments.push(buildJaggedBolt(points[i], points[i + 1], 5));
+      segments.push(buildJaggedBolt(points[i], points[i + 1], 6));
     }
 
     this.lightnings.push({
       segments,
       color: isHighVoltage ? '#fff3a8' : '#e6f9ff',
       glowColor: isHighVoltage ? '#f59f28' : '#3db8f5',
-      life: 0.2,
-      maxLife: 0.2,
+      life: 0.22,
+      maxLife: 0.22,
     });
 
     for (let i = 1; i < points.length; i++) {
@@ -262,26 +365,26 @@ export class EffectsManager {
         startRadius: 8,
         endRadius: splashRadius,
         color,
-        lineWidth: 2.4,
-        life: 0.28,
-        maxLife: 0.28,
+        lineWidth: 2.6,
+        life: 0.3,
+        maxLife: 0.3,
       });
     }
 
-    for (let i = 0; i < 8; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = 40 + Math.random() * 65;
+    for (let i = 0; i < 9; i++) {
+      const a = (Math.PI * 2 * i) / 9 + (Math.random() - 0.5) * 0.3;
+      const spd = 42 + Math.random() * 68;
       this.particles.push(
         new Particle({
           x,
           y,
           vx: Math.cos(a) * spd,
           vy: Math.sin(a) * spd,
-          size: 6,
+          size: 6.5,
           endSize: 2,
           color,
-          alpha: 0.9,
-          life: 0.34,
+          alpha: 0.92,
+          life: 0.36,
           drag: 3.4,
           rotation: a,
           spin: (Math.random() - 0.5) * 9,
@@ -292,18 +395,46 @@ export class EffectsManager {
   }
 
   spawnMortarExplosion(x, y, radius) {
-    this.triggerShake(3.4, 0.18);
+    this.triggerShake(3.6, 0.2);
+
+    this.addGroundDecal({
+      kind: 'scorch',
+      x,
+      y,
+      radius: Math.min(34, radius * 0.48),
+      color: 'rgba(54, 30, 12, 0.38)',
+      life: 1.75,
+      maxLife: 1.75,
+    });
 
     this.rings.push({
       x,
       y,
-      startRadius: 12,
+      startRadius: 10,
       endRadius: radius,
-      color: '#eb9d42',
-      lineWidth: 4.2,
-      life: 0.34,
-      maxLife: 0.34,
+      color: '#f0a646',
+      lineWidth: 4.5,
+      life: 0.36,
+      maxLife: 0.36,
     });
+
+    this.particles.push(
+      new Particle({
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        size: Math.min(26, radius * 0.42),
+        endSize: 2,
+        color: '#ffe596',
+        alpha: 0.92,
+        life: 0.2,
+        drag: 1,
+        rotation: Math.random() * Math.PI,
+        spin: 4,
+        shape: 'starburst',
+      })
+    );
 
     for (let i = 0; i < 16; i++) {
       const a = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.25;
@@ -315,11 +446,11 @@ export class EffectsManager {
           y,
           vx: Math.cos(a) * spd,
           vy: Math.sin(a) * spd,
-          size: isScale ? 5.5 : 7.5,
+          size: isScale ? 5.8 : 7.5,
           endSize: 1,
           color: isScale ? '#7c471e' : '#e6cfa8',
-          alpha: 0.88,
-          life: 0.4,
+          alpha: 0.9,
+          life: 0.42,
           drag: 3.8,
           rotation: a,
           spin: (Math.random() - 0.5) * 8,
@@ -330,6 +461,23 @@ export class EffectsManager {
   }
 
   spawnPierceSpark(x, y, angle) {
+    this.particles.push(
+      new Particle({
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        size: 8.5,
+        endSize: 1.5,
+        color: '#d9f7ff',
+        alpha: 0.9,
+        life: 0.18,
+        drag: 2,
+        rotation: angle,
+        shape: 'starburst',
+      })
+    );
+
     for (let i = 0; i < 5; i++) {
       const spread = angle + (Math.random() - 0.5) * 0.8;
       const spd = 65 + Math.random() * 75;
@@ -339,7 +487,7 @@ export class EffectsManager {
           y,
           vx: Math.cos(spread) * spd,
           vy: Math.sin(spread) * spd,
-          size: 4.2,
+          size: 4.4,
           endSize: 0.5,
           color: i % 2 === 0 ? '#7ad3f0' : '#f7c35c',
           alpha: 0.92,
@@ -362,10 +510,10 @@ export class EffectsManager {
           y,
           vx: Math.cos(a) * spd,
           vy: Math.sin(a) * spd,
-          size: 3.5,
+          size: 3.6,
           endSize: 0.6,
           color: resisted ? '#cfd2de' : bodyColor,
-          alpha: 0.85,
+          alpha: 0.86,
           life: 0.2,
           drag: 4.0,
           shape: 'shard',
@@ -377,52 +525,64 @@ export class EffectsManager {
 
   spawnPestDefeat(x, y, pest, rewardEarned) {
     if (pest.isBoss) {
-      this.triggerShake(7, 0.38);
+      this.triggerShake(7.2, 0.4);
+    }
+
+    if (!pest.flying) {
+      this.addGroundDecal({
+        kind: 'splat',
+        x,
+        y,
+        radius: pest.radius * 0.9,
+        color: 'rgba(38, 26, 12, 0.22)',
+        life: 1.2,
+        maxLife: 1.2,
+      });
     }
 
     this.rings.push({
       x,
       y,
       startRadius: 6,
-      endRadius: pest.radius * 2.1,
-      color: '#f5dfb5',
-      lineWidth: pest.isBoss ? 3.5 : 2,
-      life: 0.28,
-      maxLife: 0.28,
+      endRadius: pest.radius * 2.2,
+      color: pest.isBoss ? '#ffd166' : '#f5dfb5',
+      lineWidth: pest.isBoss ? 3.8 : 2.2,
+      life: 0.3,
+      maxLife: 0.3,
     });
 
-    const count = pest.isBoss ? 22 : 9;
+    const count = pest.isBoss ? 24 : 10;
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.3;
-      const spd = (pest.isBoss ? 80 : 45) + Math.random() * 75;
+      const spd = (pest.isBoss ? 85 : 46) + Math.random() * 75;
       this.particles.push(
         new Particle({
           x,
           y,
           vx: Math.cos(a) * spd,
           vy: Math.sin(a) * spd,
-          size: pest.isBoss ? 6.5 : 4.5,
+          size: pest.isBoss ? 6.8 : 4.6,
           endSize: 0.8,
           color: i % 3 === 0 ? pest.palette.highlight : pest.palette.body,
           alpha: 0.92,
-          life: pest.isBoss ? 0.55 : 0.34,
+          life: pest.isBoss ? 0.58 : 0.35,
           drag: 3.3,
           rotation: a,
           spin: (Math.random() - 0.5) * 10,
-          shape: 'shard',
+          shape: i % 4 === 0 ? 'starburst' : 'shard',
         })
       );
     }
 
-    if (this.enableFloatingNumbers) {
+    if (this.enableFloatingNumbers && rewardEarned > 0) {
       const bonusColored = rewardEarned > pest.reward;
       this.particles.push(
         new Particle({
           x,
           y: y - pest.radius,
           vx: 0,
-          vy: -34,
-          life: 0.68,
+          vy: -36,
+          life: 0.72,
           drag: 1.4,
           color: bonusColored ? '#7ef79a' : '#ffe299',
           shape: 'text',
@@ -439,8 +599,8 @@ export class EffectsManager {
         x,
         y,
         vx: 0,
-        vy: -30,
-        life: 0.85,
+        vy: -32,
+        life: 0.88,
         drag: 1.2,
         color,
         shape: 'text',
@@ -466,6 +626,16 @@ export class EffectsManager {
       this.breachFlash = Math.max(0, this.breachFlash - dt * 2.4);
     }
 
+    for (let i = this.decals.length - 1; i >= 0; i--) {
+      this.decals[i].life -= dt;
+      if (this.decals[i].life <= 0) this.decals.splice(i, 1);
+    }
+
+    for (let i = this.pillars.length - 1; i >= 0; i--) {
+      this.pillars[i].life -= dt;
+      if (this.pillars[i].life <= 0) this.pillars.splice(i, 1);
+    }
+
     for (let i = this.slashes.length - 1; i >= 0; i--) {
       this.slashes[i].life -= dt;
       if (this.slashes[i].life <= 0) this.slashes.splice(i, 1);
@@ -488,13 +658,81 @@ export class EffectsManager {
     }
   }
 
+  /**
+   * Birimlerin altında kalan zemin izleri (kozalak krater çatlakları, iniş halkası vb.).
+   */
+  renderGroundDecals(ctx) {
+    for (const d of this.decals) {
+      const alpha = Math.min(1, d.life / (d.maxLife * 0.45));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(d.x, d.y);
+
+      if (d.kind === 'scorch') {
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, d.radius);
+        g.addColorStop(0, 'rgba(42, 22, 8, 0.46)');
+        g.addColorStop(0.65, 'rgba(68, 38, 16, 0.22)');
+        g.addColorStop(1, 'rgba(68, 38, 16, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, d.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(46, 24, 9, 0.45)';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < 5; i++) {
+          const a = (i * Math.PI * 2) / 5 + 0.3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 4, Math.sin(a) * 4);
+          ctx.lineTo(Math.cos(a) * (d.radius * 0.78), Math.sin(a) * (d.radius * 0.78));
+          ctx.stroke();
+        }
+      } else if (d.kind === 'pawLanding') {
+        ctx.strokeStyle = d.color;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, d.radius, d.radius * 0.78, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = d.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, d.radius, d.radius * 0.68, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
   render(ctx, worldWidth, worldHeight) {
+    // Seviye atlama ve uzmanlık ışık sütunları
+    for (const pl of this.pillars) {
+      const t = 1 - pl.life / pl.maxLife;
+      const widthScale = 1 - t * 0.45;
+      const w = pl.radius * widthScale;
+      ctx.save();
+      ctx.globalAlpha = (1 - t) * 0.65;
+      const g = ctx.createLinearGradient(pl.x, pl.y + 8, pl.x, pl.y - pl.height);
+      g.addColorStop(0, pl.color);
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(pl.x - w, pl.y + 6);
+      ctx.lineTo(pl.x - w * 0.65, pl.y - pl.height);
+      ctx.lineTo(pl.x + w * 0.65, pl.y - pl.height);
+      ctx.lineTo(pl.x + w, pl.y + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     for (const r of this.rings) {
       const t = 1 - r.life / r.maxLife;
       const ease = 1 - Math.pow(1 - t, 3);
-      const rad = r.startRadius + (r.endRadius - r.startRadius) * ease;
+      const rad = Math.max(1, r.startRadius + (r.endRadius - r.startRadius) * ease);
       ctx.save();
-      ctx.globalAlpha = (1 - t) * 0.8;
+      ctx.globalAlpha = (1 - t) * 0.84;
       ctx.strokeStyle = r.color;
       ctx.lineWidth = Math.max(0.8, r.lineWidth * (1 - t * 0.6));
       ctx.beginPath();
@@ -508,7 +746,7 @@ export class EffectsManager {
       drawSlashArc(ctx, s, t);
     }
 
-    // Zincirleme yıldırımlar
+    // Zincirleme yıldırımlar ve reçine atış izleri
     for (const bolt of this.lightnings) {
       const alpha = bolt.life / bolt.maxLife;
       ctx.save();
@@ -521,11 +759,11 @@ export class EffectsManager {
         ctx.moveTo(pts[0].x, pts[0].y);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
         ctx.strokeStyle = bolt.glowColor;
-        ctx.lineWidth = 5.2;
+        ctx.lineWidth = 5.6;
         ctx.stroke();
 
         ctx.strokeStyle = bolt.color;
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 2.1;
         ctx.stroke();
       }
       ctx.restore();
@@ -534,17 +772,19 @@ export class EffectsManager {
     for (const p of this.particles) {
       const t = p.progress;
       const alpha = p.baseAlpha * (1 - t);
-      const sz = p.size + (p.endSize - p.size) * t;
+      const sz = Math.max(0.4, p.size + (p.endSize - p.size) * t);
 
       ctx.save();
       ctx.globalAlpha = Math.max(0, alpha);
       ctx.translate(p.x, p.y);
 
       if (p.shape === 'text') {
+        const popScale = t < 0.18 ? 0.82 + (t / 0.18) * 0.3 : 1.12 - (t - 0.18) * 0.15;
+        ctx.scale(popScale, popScale);
         ctx.font = '800 13px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'center';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(42, 26, 14, 0.85)';
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = 'rgba(42, 26, 14, 0.88)';
         ctx.strokeText(p.text, 0, 0);
         ctx.fillStyle = p.color;
         ctx.fillText(p.text, 0, 0);
@@ -554,7 +794,25 @@ export class EffectsManager {
 
         if (p.shape === 'fur') {
           ctx.beginPath();
-          ctx.ellipse(0, 0, sz * 1.25, sz * 0.48, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, sz * 1.28, sz * 0.48, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.shape === 'leaf') {
+          ctx.beginPath();
+          ctx.moveTo(-sz, 0);
+          ctx.quadraticCurveTo(0, -sz * 0.75, sz, 0);
+          ctx.quadraticCurveTo(0, sz * 0.75, -sz, 0);
+          ctx.fill();
+        } else if (p.shape === 'starburst') {
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const rad = k % 2 === 0 ? sz * 1.35 : sz * 0.38;
+            const ang = (k * Math.PI) / 4;
+            const px = Math.cos(ang) * rad;
+            const py = Math.sin(ang) * rad;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
           ctx.fill();
         } else if (p.shape === 'shard') {
           ctx.beginPath();
@@ -573,7 +831,7 @@ export class EffectsManager {
           ctx.stroke();
         } else {
           ctx.beginPath();
-          ctx.arc(0, 0, Math.max(0.5, sz), 0, Math.PI * 2);
+          ctx.arc(0, 0, sz, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -599,7 +857,7 @@ export class EffectsManager {
   }
 }
 
-function buildJaggedBolt(p1, p2, subdivisions = 5) {
+function buildJaggedBolt(p1, p2, subdivisions = 6) {
   const pts = [p1];
   const dx = p2.x - p1.x;
   const dy = p2.y - p1.y;
@@ -621,26 +879,36 @@ function buildJaggedBolt(p1, p2, subdivisions = 5) {
 function drawSlashArc(ctx, slash, t) {
   ctx.save();
   ctx.translate(slash.x, slash.y);
-  ctx.rotate(slash.angle + (slash.fullCircle ? t * 2.2 : 0));
-  ctx.globalAlpha = (1 - t) * 0.92;
+  ctx.rotate(slash.angle + (slash.fullCircle ? t * 2.4 : 0));
+  ctx.globalAlpha = (1 - t) * 0.94;
 
-  const startA = slash.fullCircle ? 0 : -0.58;
-  const endA = slash.fullCircle ? Math.PI * 1.85 : 0.58;
-  const r = slash.radius * (0.78 + t * 0.24);
+  const startA = slash.fullCircle ? 0 : -0.64;
+  const endA = slash.fullCircle ? Math.PI * 1.88 : 0.64;
+  const r = slash.radius * (0.76 + t * 0.26);
 
-  const offsets = slash.doubleClaw ? [-3.5, 0, 3.5] : [-2, 2];
+  // Hilal biçimli pençe rüzgar dalgası dolgusu
+  if (!slash.fullCircle) {
+    ctx.beginPath();
+    ctx.arc(4, 0, Math.max(8, r + 3), startA, endA);
+    ctx.arc(1, 0, Math.max(5, r - 6), endA, startA, true);
+    ctx.closePath();
+    ctx.fillStyle = slash.isCrit ? 'rgba(255, 214, 92, 0.34)' : 'rgba(255, 248, 226, 0.26)';
+    ctx.fill();
+  }
+
+  const offsets = slash.doubleClaw ? [-4, 0, 4] : [-2.2, 2.2];
   for (const dr of offsets) {
     ctx.beginPath();
     ctx.arc(slash.fullCircle ? 0 : 4, 0, Math.max(6, r + dr), startA, endA);
     ctx.strokeStyle = slash.glowColor;
-    ctx.lineWidth = 5 * (1 - t * 0.5);
+    ctx.lineWidth = 5.2 * (1 - t * 0.5);
     ctx.lineCap = 'round';
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(slash.fullCircle ? 0 : 4, 0, Math.max(6, r + dr), startA + 0.08, endA - 0.08);
     ctx.strokeStyle = slash.color;
-    ctx.lineWidth = 2.4 * (1 - t * 0.4);
+    ctx.lineWidth = 2.5 * (1 - t * 0.4);
     ctx.stroke();
   }
 
