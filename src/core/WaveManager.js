@@ -1,13 +1,20 @@
 import { PEST_TYPES } from '../data/pests.js';
-import { WAVES, createEndlessWave } from '../data/waves.js';
+import { DIFFICULTIES, WAVES, createEndlessWave } from '../data/waves.js';
 
 /**
- * Haşere dalgalarının zamanlamasını, üretilmesini ve dalga geçişlerini yönetir.
+ * 15 kampanya dalgası, zorluk çarpanları ve Sonsuz mod dalga üretimini yönetir.
  */
 export class WaveManager {
   constructor() {
     this.maxCampaignWave = WAVES.length;
+    this.difficulty = DIFFICULTIES.normal;
     this.reset();
+  }
+
+  setDifficulty(diffId) {
+    if (DIFFICULTIES[diffId]) {
+      this.difficulty = DIFFICULTIES[diffId];
+    }
   }
 
   reset() {
@@ -69,7 +76,8 @@ export class WaveManager {
         this.spawnQueue.push({
           spawnAt: timeline + i * group.interval,
           typeId: group.type,
-          hpScale: group.hpScale || 1,
+          hpScale: (group.hpScale || 1) * this.difficulty.hpMult,
+          speedScale: this.difficulty.speedMult,
         });
       }
       timeline += group.count * group.interval;
@@ -94,7 +102,7 @@ export class WaveManager {
       const entry = this.spawnQueue[this.spawnCursor++];
       const typeConfig = PEST_TYPES[entry.typeId];
       if (typeConfig) {
-        onSpawnPest(typeConfig, entry.hpScale);
+        onSpawnPest(typeConfig, entry.hpScale, entry.speedScale);
       }
     }
   }

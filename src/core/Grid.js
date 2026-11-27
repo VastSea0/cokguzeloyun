@@ -1,3 +1,5 @@
+import { MAPS } from '../data/maps.js';
+
 export const TILE_TYPES = {
   GRASS: 'grass',
   PATH: 'path',
@@ -6,54 +8,26 @@ export const TILE_TYPES = {
 };
 
 /**
- * 12x8 kare ızgara haritası, kıvrımlı taş patika rotası ve dekoratif bahçe engelleri.
+ * 12x8 kare ızgara haritası: seçilen bahçe haritasını yükler ve yumuşak köşe geçişlerini üretir.
  */
 export class Grid {
-  constructor(cols = 12, rows = 8, tileSize = 80) {
+  constructor(cols = 12, rows = 8, tileSize = 80, mapConfig = MAPS.courtyard) {
     this.cols = cols;
     this.rows = rows;
     this.tileSize = tileSize;
     this.width = cols * tileSize;
     this.height = rows * tileSize;
 
-    this.pathCells = [
-      { col: 0, row: 2 },
-      { col: 1, row: 2 },
-      { col: 2, row: 2 },
-      { col: 3, row: 2 },
-      { col: 3, row: 3 },
-      { col: 3, row: 4 },
-      { col: 3, row: 5 },
-      { col: 4, row: 5 },
-      { col: 5, row: 5 },
-      { col: 6, row: 5 },
-      { col: 6, row: 4 },
-      { col: 6, row: 3 },
-      { col: 6, row: 2 },
-      { col: 6, row: 1 },
-      { col: 7, row: 1 },
-      { col: 8, row: 1 },
-      { col: 9, row: 1 },
-      { col: 9, row: 2 },
-      { col: 9, row: 3 },
-      { col: 9, row: 4 },
-      { col: 9, row: 5 },
-      { col: 9, row: 6 },
-      { col: 10, row: 6 },
-      { col: 11, row: 6 },
-    ];
+    this.loadMap(mapConfig);
+  }
 
-    this.decorCells = [
-      { col: 1, row: 5, decorKind: 'pond' },
-      { col: 4, row: 0, decorKind: 'flowerbed' },
-      { col: 10, row: 2, decorKind: 'flowerbed' },
-      { col: 1, row: 0, decorKind: 'stump' },
-      { col: 7, row: 7, decorKind: 'stump' },
-    ];
+  loadMap(mapConfig) {
+    this.mapId = mapConfig.id;
+    this.mapName = mapConfig.name;
+    this.pathCells = mapConfig.pathCells.map((c) => ({ ...c }));
+    this.decorCells = mapConfig.decorCells.map((d) => ({ ...d }));
 
     this.cells = [];
-    this.waypoints = [];
-
     this.buildGrid();
     this.waypoints = this.buildSmoothWaypoints();
   }
@@ -112,7 +86,6 @@ export class Grid {
       const dx2 = Math.sign(next.x - curr.x);
       const dy2 = Math.sign(next.y - curr.y);
 
-      // Köşe dönüşlerinde yumuşak kavisli geçiş noktaları oluştur
       if (dx1 !== dx2 || dy1 !== dy2) {
         const offset = 24;
         const pIn = { x: curr.x - dx1 * offset, y: curr.y - dy1 * offset };
@@ -130,6 +103,14 @@ export class Grid {
     const last = centers[centers.length - 1];
     points.push({ x: last.x + 22, y: last.y });
     return points;
+  }
+
+  getPathTileCenters() {
+    const ts = this.tileSize;
+    return this.pathCells.slice(0, -1).map((c) => ({
+      x: c.col * ts + ts / 2,
+      y: c.row * ts + ts / 2,
+    }));
   }
 
   getTile(col, row) {

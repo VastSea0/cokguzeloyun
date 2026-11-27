@@ -2,7 +2,7 @@
  * Balık Maması (kaynak), Kiler Canı ve toplam av istatistiklerini yönetir.
  */
 export class Economy {
-  constructor({ initialFood = 160, initialLives = 20, onChange = null } = {}) {
+  constructor({ initialFood = 165, initialLives = 20, onChange = null } = {}) {
     this.initialFood = initialFood;
     this.initialLives = initialLives;
     this.onChange = onChange;
@@ -11,6 +11,12 @@ export class Economy {
     this.lives = initialLives;
     this.maxLives = initialLives;
     this.totalKills = 0;
+  }
+
+  configureDifficulty({ startFood, startLives }) {
+    this.initialFood = startFood;
+    this.initialLives = startLives;
+    this.maxLives = startLives;
   }
 
   reset() {
