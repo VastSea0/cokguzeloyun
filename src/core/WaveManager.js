@@ -1,14 +1,25 @@
+import { MAPS } from '../data/maps.js';
 import { PEST_TYPES } from '../data/pests.js';
-import { DIFFICULTIES, WAVES, createEndlessWave } from '../data/waves.js';
+import { DIFFICULTIES, buildWavesForStage, createEndlessWave } from '../data/waves.js';
 
 /**
- * 15 kampanya dalgası, zorluk çarpanları ve Sonsuz mod dalga üretimini yönetir.
+ * 10 Bölümün 16–25 dalgalık akışını, çoklu giriş kolu dağıtımını ve zorluk çarpanlarını yönetir.
  */
 export class WaveManager {
   constructor() {
-    this.maxCampaignWave = WAVES.length;
     this.difficulty = DIFFICULTIES.normal;
+    this.stageConfig = MAPS.stage1;
+    this.stageWaves = buildWavesForStage(this.stageConfig);
+    this.maxCampaignWave = this.stageWaves.length;
+    this.laneCount = 1;
     this.reset();
+  }
+
+  configureStage(stageConfig) {
+    this.stageConfig = stageConfig;
+    this.stageWaves = buildWavesForStage(stageConfig);
+    this.maxCampaignWave = this.stageWaves.length;
+    this.laneCount = (stageConfig.paths && stageConfig.paths.length) || 1;
   }
 
   setDifficulty(diffId) {
@@ -24,14 +35,14 @@ export class WaveManager {
     this.waveElapsed = 0;
     this.spawnQueue = [];
     this.spawnCursor = 0;
-    this.activeWaveConfig = WAVES[0];
+    this.activeWaveConfig = this.stageWaves[0];
   }
 
   getWaveConfig(waveNumber) {
-    if (waveNumber <= WAVES.length) {
-      return WAVES[waveNumber - 1];
+    if (waveNumber <= this.stageWaves.length) {
+      return this.stageWaves[waveNumber - 1];
     }
-    return createEndlessWave(waveNumber);
+    return createEndlessWave(waveNumber, this.maxCampaignWave);
   }
 
   getUpcomingWaveConfig() {
@@ -66,6 +77,7 @@ export class WaveManager {
 
     let timeline = 0;
     let hasBoss = false;
+    let laneCounter = 0;
 
     for (const group of waveConfig.groups) {
       timeline += group.delay || 0;
@@ -78,9 +90,12 @@ export class WaveManager {
           typeId: group.type,
           hpScale: (group.hpScale || 1) * this.difficulty.hpMult,
           speedScale: this.difficulty.speedMult,
+          laneIndex: laneCounter % this.laneCount,
         });
+        laneCounter++;
       }
-      timeline += group.count * group.interval;
+      // İleri dalgalarda gruplar kısmen üst üste binerek gerçek baskı oluşturur
+      timeline += group.count * group.interval * 0.72;
     }
 
     this.spawnQueue.sort((a, b) => a.spawnAt - b.spawnAt);
@@ -102,7 +117,7 @@ export class WaveManager {
       const entry = this.spawnQueue[this.spawnCursor++];
       const typeConfig = PEST_TYPES[entry.typeId];
       if (typeConfig) {
-        onSpawnPest(typeConfig, entry.hpScale, entry.speedScale);
+        onSpawnPest(typeConfig, entry.hpScale, entry.speedScale, entry.laneIndex);
       }
     }
   }

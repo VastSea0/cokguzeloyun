@@ -1,4 +1,6 @@
-const STORAGE_KEY = 'pati_nobeti_save_v1';
+import { DIFFICULTIES } from '../data/waves.js';
+
+const STORAGE_KEY = 'pati_nobeti_save_v2';
 
 const DEFAULT_DATA = {
   settings: {
@@ -11,21 +13,13 @@ const DEFAULT_DATA = {
   stats: {
     totalKills: 0,
     gamesWon: 0,
-    bestWaves: {
-      courtyard: 0,
-      fountain: 0,
-      backyard: 0,
-    },
-    starsByMap: {
-      courtyard: 0,
-      fountain: 0,
-      backyard: 0,
-    },
+    bestWaves: {},
+    starsByMap: {},
   },
 };
 
 /**
- * Oyun ayarlarını ve harita bazlı rekor/yıldız ilerlemesini localStorage üzerinde saklar.
+ * Oyun ayarlarını ve 10 bölümlük yıldız/dalga rekorlarını localStorage üzerinde saklar.
  */
 export class Storage {
   constructor() {
@@ -35,25 +29,19 @@ export class Storage {
   load() {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return structuredCloneFallback(DEFAULT_DATA);
+      if (!raw) return cloneObj(DEFAULT_DATA);
       const parsed = JSON.parse(raw);
       return {
         settings: { ...DEFAULT_DATA.settings, ...(parsed.settings || {}) },
         stats: {
           ...DEFAULT_DATA.stats,
           ...(parsed.stats || {}),
-          bestWaves: {
-            ...DEFAULT_DATA.stats.bestWaves,
-            ...((parsed.stats && parsed.stats.bestWaves) || {}),
-          },
-          starsByMap: {
-            ...DEFAULT_DATA.stats.starsByMap,
-            ...((parsed.stats && parsed.stats.starsByMap) || {}),
-          },
+          bestWaves: { ...((parsed.stats && parsed.stats.bestWaves) || {}) },
+          starsByMap: { ...((parsed.stats && parsed.stats.starsByMap) || {}) },
         },
       };
     } catch {
-      return structuredCloneFallback(DEFAULT_DATA);
+      return cloneObj(DEFAULT_DATA);
     }
   }
 
@@ -61,7 +49,7 @@ export class Storage {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
     } catch {
-      // Gizli sekme veya depolama kısıtlamasında sessizce devam et
+      // Depolama kısıtlıysa sessizce devam et
     }
   }
 
@@ -90,7 +78,8 @@ export class Storage {
 
     if (won) {
       this.data.stats.gamesWon += 1;
-      const earnedStars = difficultyId === 'nightmare' ? 3 : difficultyId === 'hard' ? 2 : 1;
+      const diff = DIFFICULTIES[difficultyId] || DIFFICULTIES.normal;
+      const earnedStars = diff.stars || 1;
       const prevStars = this.data.stats.starsByMap[mapId] || 0;
       if (earnedStars > prevStars) {
         this.data.stats.starsByMap[mapId] = earnedStars;
@@ -102,12 +91,12 @@ export class Storage {
 
   resetProgress() {
     const currentSettings = { ...this.data.settings };
-    this.data = structuredCloneFallback(DEFAULT_DATA);
+    this.data = cloneObj(DEFAULT_DATA);
     this.data.settings = currentSettings;
     this.save();
   }
 }
 
-function structuredCloneFallback(obj) {
+function cloneObj(obj) {
   return JSON.parse(JSON.stringify(obj));
 }

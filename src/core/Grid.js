@@ -8,10 +8,10 @@ export const TILE_TYPES = {
 };
 
 /**
- * 12x8 kare ızgara haritası: seçilen bahçe haritasını yükler ve yumuşak köşe geçişlerini üretir.
+ * 12x8 kare ızgara haritası: tekli, ikili ve üçlü giriş kollarını (paths) destekler.
  */
 export class Grid {
-  constructor(cols = 12, rows = 8, tileSize = 80, mapConfig = MAPS.courtyard) {
+  constructor(cols = 12, rows = 8, tileSize = 80, mapConfig = MAPS.stage1) {
     this.cols = cols;
     this.rows = rows;
     this.tileSize = tileSize;
@@ -23,13 +23,20 @@ export class Grid {
 
   loadMap(mapConfig) {
     this.mapId = mapConfig.id;
+    this.stageNumber = mapConfig.stageNumber || 1;
+    this.biome = mapConfig.biome || 'garden';
     this.mapName = mapConfig.name;
-    this.pathCells = mapConfig.pathCells.map((c) => ({ ...c }));
-    this.decorCells = mapConfig.decorCells.map((d) => ({ ...d }));
+
+    const rawPaths = mapConfig.paths || (mapConfig.pathCells ? [mapConfig.pathCells] : []);
+    this.pathsCells = rawPaths.map((lane) => lane.map((c) => ({ ...c })));
+    this.pathCells = this.pathsCells[0] || [];
+    this.entryCells = this.pathsCells.map((lane) => lane[0]);
+    this.decorCells = (mapConfig.decorCells || []).map((d) => ({ ...d }));
 
     this.cells = [];
     this.buildGrid();
-    this.waypoints = this.buildSmoothWaypoints();
+    this.routes = this.pathsCells.map((lane) => this.buildSmoothWaypointsForLane(lane));
+    this.waypoints = this.routes[0] || [];
   }
 
   buildGrid() {
@@ -43,14 +50,22 @@ export class Grid {
       }))
     );
 
-    this.pathCells.forEach((cell, idx) => {
-      const isHome = idx === this.pathCells.length - 1;
-      this.cells[cell.row][cell.col].type = isHome ? TILE_TYPES.HOME : TILE_TYPES.PATH;
-    });
+    for (const lane of this.pathsCells) {
+      lane.forEach((cell, idx) => {
+        const isHome = idx === lane.length - 1;
+        if (isHome) {
+          this.cells[cell.row][cell.col].type = TILE_TYPES.HOME;
+        } else if (this.cells[cell.row][cell.col].type !== TILE_TYPES.HOME) {
+          this.cells[cell.row][cell.col].type = TILE_TYPES.PATH;
+        }
+      });
+    }
 
     for (const d of this.decorCells) {
-      this.cells[d.row][d.col].type = TILE_TYPES.DECOR;
-      this.cells[d.row][d.col].decorKind = d.decorKind;
+      if (this.cells[d.row][d.col].type === TILE_TYPES.GRASS) {
+        this.cells[d.row][d.col].type = TILE_TYPES.DECOR;
+        this.cells[d.row][d.col].decorKind = d.decorKind;
+      }
     }
   }
 
@@ -62,14 +77,24 @@ export class Grid {
     }
   }
 
-  buildSmoothWaypoints() {
+  buildSmoothWaypointsForLane(lane) {
     const ts = this.tileSize;
-    const centers = this.pathCells.map((c) => ({
+    const centers = lane.map((c) => ({
       x: c.col * ts + ts / 2,
       y: c.row * ts + ts / 2,
     }));
 
-    const points = [{ x: -18, y: centers[0].y }];
+    const first = lane[0];
+    let startPt = { x: centers[0].x - 58, y: centers[0].y };
+    if (first.row === 0 && first.col > 0) {
+      startPt = { x: centers[0].x, y: -18 };
+    } else if (first.row === this.rows - 1 && first.col > 0) {
+      startPt = { x: centers[0].x, y: this.height + 18 };
+    } else if (first.col === 0) {
+      startPt = { x: -18, y: centers[0].y };
+    }
+
+    const points = [startPt];
 
     for (let i = 0; i < centers.length; i++) {
       if (i === 0 || i === centers.length - 1) {
@@ -105,12 +130,26 @@ export class Grid {
     return points;
   }
 
+  getRouteWaypoints(laneIndex = 0) {
+    if (this.routes.length === 0) return [];
+    return this.routes[laneIndex % this.routes.length];
+  }
+
   getPathTileCenters() {
     const ts = this.tileSize;
-    return this.pathCells.slice(0, -1).map((c) => ({
-      x: c.col * ts + ts / 2,
-      y: c.row * ts + ts / 2,
-    }));
+    const seen = new Set();
+    const list = [];
+    for (const lane of this.pathsCells) {
+      for (let i = 0; i < lane.length - 1; i++) {
+        const c = lane[i];
+        const key = `${c.col},${c.row}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          list.push({ x: c.col * ts + ts / 2, y: c.row * ts + ts / 2 });
+        }
+      }
+    }
+    return list;
   }
 
   getTile(col, row) {
