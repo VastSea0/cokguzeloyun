@@ -44,6 +44,8 @@
   --shadow-board: 0 14px 32px rgba(14, 10, 4, 0.44), 0 3px 8px rgba(14, 10, 4, 0.28);
   --shadow-pill: 0 3px 6px rgba(26, 14, 5, 0.28), inset 0 1px 0 rgba(255, 252, 244, 0.85);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
 ::selection {
@@ -73,4 +75,14 @@
 
 *::-webkit-scrollbar-thumb:hover {
   background: rgba(98, 68, 38, 0.78);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.08s !important;
+  }
 }

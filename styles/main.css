@@ -39,6 +39,15 @@ body {
   pointer-events: none;
 }
 
+.transition-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 60;
+  pointer-events: none;
+}
+
 .app-shell {
   position: relative;
   z-index: 1;
@@ -51,6 +60,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  animation: shellArrive 0.32s var(--ease-arrive);
 }
 
 .play-workspace {
@@ -265,13 +275,14 @@ kbd {
 .stage-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(30, 19, 10, 0.62);
+  background: rgba(28, 17, 8, 0.64);
+  backdrop-filter: blur(2.5px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
   z-index: 10;
-  animation: fadeOverlay 0.24s var(--ease-out);
+  animation: fadeOverlay 0.22s var(--ease-arrive);
 }
 
 .overlay-plaque {
@@ -283,6 +294,7 @@ kbd {
   padding: 24px 26px;
   text-align: center;
   box-shadow: 0 22px 48px rgba(18, 10, 4, 0.5);
+  animation: plaqueArrive 0.28s var(--ease-arrive);
 }
 
 .overlay-plaque--compact {
@@ -394,6 +406,28 @@ kbd {
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes plaqueArrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes shellArrive {
+  from {
+    opacity: 0.75;
+    transform: scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 

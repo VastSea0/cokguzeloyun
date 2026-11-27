@@ -9,6 +9,7 @@ import { drawCatOnField, drawCatPortrait } from '../render/CatSprites.js';
 import { EffectsManager } from '../render/Effects.js';
 import { drawPest, drawPestPortrait } from '../render/PestSprites.js';
 import { Renderer } from '../render/Renderer.js';
+import { SceneTransition } from '../render/SceneTransition.js';
 import { drawPawShape, renderAudioIcon, setupHiDPICanvas } from '../render/UIIcons.js';
 
 const PEST_COUNTER_TIPS = {
@@ -34,7 +35,8 @@ const SILENT_SOUND = {
 };
 
 /**
- * Canlı savaş dioramalı Ana Menü, 10 düğümlü Sefer Dünya Haritası, Ansiklopedi ve Ayarları yönetir.
+ * Canlı savaş dioramalı Ana Menü, 60fps hareketli 10 düğümlü Sefer Dünya Haritası,
+ * canlı vitrinli Doğa Ansiklopedisi, Ayarlar ve İllüstratif Sahne Geçişlerini yönetir.
  */
 export class MenuManager {
   constructor(game) {
@@ -52,12 +54,15 @@ export class MenuManager {
     this.codexCategory = 'cats';
     this.codexSelectedId = 'tekir';
     this.codexPreviewVariant = '1';
+    this.activeShowcaseCanvas = null;
     this.resetConfirmArmed = false;
 
     this.dioramaTime = 0;
     this.dioramaSpawnTimer = 0.2;
+    this.mapThumbCache = new Map();
 
     this.collectMenuDom();
+    this.transition = new SceneTransition(this.dom.transitionCanvas);
     this.initLiveBattleDiorama();
     this.renderMenuIcons();
     this.bindMenuEvents();
@@ -78,6 +83,7 @@ export class MenuManager {
         game: document.getElementById('screenGame'),
       },
       dioramaCanvas: document.getElementById('menuDioramaCanvas'),
+      transitionCanvas: document.getElementById('transitionCanvas'),
       menuHeroCrest: document.getElementById('menuHeroCrest'),
       iconMenuAudio: document.getElementById('iconMenuAudio'),
       menuQuickMuteBtn: document.getElementById('menuQuickMuteBtn'),
@@ -145,6 +151,7 @@ export class MenuManager {
     const demoCats = [
       ['siyam', 4, 4, 2],
       ['tekir', 5, 6, 3],
+      ['smokin', 6, 1, 2],
       ['sarman', 7, 3, 3],
       ['ankara', 8, 2, 2],
       ['van', 8, 4, 3],
@@ -242,6 +249,66 @@ export class MenuManager {
     this.dom.menuQuickMuteLabel.textContent = this.sound.muted ? 'Sessiz' : 'Ses Açık';
   }
 
+  /**
+   * Ekran değişimini anında uygular ve üstüne illüstratif kapak/yaprak sahne geçişini oynatır.
+   * Kapanma aşamasında eski sahnenin yerine yeni ekran mühür arkasından açılır.
+   */
+  navigateTo(screenName, options = {}) {
+    const {
+      title = '',
+      subtitle = '',
+      biome = MAPS[this.selectedMapId]?.biome || 'garden',
+      isMajor = false,
+      beforeShow = null,
+    } = options;
+
+    this.transition.play({
+      title,
+      subtitle,
+      biome,
+      isMajor,
+      onMidpoint: () => {
+        if (typeof beforeShow === 'function') beforeShow();
+        this.showScreen(screenName);
+      },
+    });
+  }
+
+  transitionToMatch(mapId, difficultyId) {
+    const cfg = MAPS[mapId] || MAPS.stage1;
+    const diff = DIFFICULTIES[difficultyId] || DIFFICULTIES.normal;
+    this.selectedMapId = cfg.id;
+    this.selectedDifficultyId = diff.id;
+
+    this.navigateTo('game', {
+      title: `Bölüm ${cfg.stageNumber}: ${cfg.name}`,
+      subtitle: `${cfg.biomeLabel} · ${diff.label} Zorluk · ${cfg.waveCount} Dalga`,
+      biome: cfg.biome,
+      isMajor: true,
+      beforeShow: () => {
+        this.game.startNewMatch(cfg.id, diff.id);
+      },
+    });
+  }
+
+  flushTransition() {
+    if (this.transition && this.transition.active) {
+      if (!this.transition.midpointFired && typeof this.transition.onMidpoint === 'function') {
+        this.transition.midpointFired = true;
+        this.transition.onMidpoint();
+      }
+      this.transition.active = false;
+      this.transition.phase = 'idle';
+      if (this.transition.canvas) this.transition.canvas.hidden = true;
+    }
+  }
+
+  updateTransition(dt) {
+    if (this.transition) {
+      this.transition.updateAndRender(dt);
+    }
+  }
+
   bindMenuEvents() {
     this.dom.menuQuickMuteBtn.addEventListener('click', () => {
       this.sound.ensureContext();
@@ -253,15 +320,25 @@ export class MenuManager {
     this.dom.menuResumeBtn.addEventListener('click', () => {
       this.sound.ensureContext();
       this.sound.playUiClick();
-      this.showScreen('game');
-      if (this.game.paused) this.game.setPausedState(false);
+      this.navigateTo('game', {
+        title: `Bölüm ${this.game.grid.stageNumber}: ${this.game.grid.mapName}`,
+        subtitle: 'Savunmaya geri dönülüyor',
+        biome: this.game.grid.biome,
+        isMajor: true,
+        beforeShow: () => {
+          if (this.game.paused) this.game.setPausedState(false);
+        },
+      });
     });
 
     this.dom.menuPlayBtn.addEventListener('click', () => {
       this.sound.ensureContext();
       this.sound.playUiClick();
-      this.buildStageSelectUI();
-      this.showScreen('stageSelect');
+      this.navigateTo('stageSelect', {
+        title: 'Bahçe Seferi Haritası',
+        subtitle: '10 Bölüm · 3 Bölge',
+        biome: MAPS[this.selectedMapId]?.biome || 'garden',
+      });
     });
 
     this.dom.menuCodexBtn.addEventListener('click', () => {
@@ -278,7 +355,7 @@ export class MenuManager {
 
     this.dom.stageBackBtn.addEventListener('click', () => {
       this.sound.playUiClick();
-      this.showScreen('mainMenu');
+      this.navigateTo('mainMenu', { biome: 'garden' });
     });
 
     this.dom.campaignMapCanvas.addEventListener('pointermove', (e) => {
@@ -307,13 +384,12 @@ export class MenuManager {
     this.dom.launchMatchBtn.addEventListener('click', () => {
       this.sound.ensureContext();
       this.sound.playWaveStart(false);
-      this.game.startNewMatch(this.selectedMapId, this.selectedDifficultyId);
-      this.showScreen('game');
+      this.transitionToMatch(this.selectedMapId, this.selectedDifficultyId);
     });
 
     this.dom.codexBackBtn.addEventListener('click', () => {
       this.sound.playUiClick();
-      this.showScreen(this.returnScreen);
+      this.navigateTo(this.returnScreen, { biome: this.game.grid.biome });
     });
 
     this.dom.codexTabCats.addEventListener('click', () => {
@@ -337,7 +413,7 @@ export class MenuManager {
       this.sound.playUiClick();
       this.resetConfirmArmed = false;
       this.dom.resetSaveBtn.textContent = 'Kayıtlı İstatistikleri Sıfırla';
-      this.showScreen(this.returnScreen);
+      this.navigateTo(this.returnScreen, { biome: this.game.grid.biome });
     });
 
     this.dom.setVolumeSlider.addEventListener('input', (e) => {
@@ -423,15 +499,24 @@ export class MenuManager {
     this.codexCategory = initialCategory;
     this.codexSelectedId =
       initialId || (initialCategory === 'cats' ? CAT_ORDER[0] : PEST_GUIDE_ORDER[0]);
-    this.syncCodexTabs();
-    this.buildCodexGrid();
-    this.showScreen('codex');
+
+    this.navigateTo('codex', {
+      biome: this.game.grid.biome,
+      beforeShow: () => {
+        this.syncCodexTabs();
+        this.buildCodexGrid();
+      },
+    });
   }
 
   openSettings(fromScreen = 'mainMenu') {
     this.returnScreen = fromScreen;
-    this.syncSettingsControls();
-    this.showScreen('settings');
+    this.navigateTo('settings', {
+      biome: this.game.grid.biome,
+      beforeShow: () => {
+        this.syncSettingsControls();
+      },
+    });
   }
 
   showScreen(screenName) {
@@ -447,6 +532,8 @@ export class MenuManager {
       this.refreshMainMenuStats();
     } else if (screenName === 'stageSelect') {
       this.buildStageSelectUI();
+    } else if (screenName === 'codex') {
+      this.renderActiveCodexShowcase();
     }
   }
 
@@ -489,7 +576,7 @@ export class MenuManager {
     }
 
     const selectedCfg = MAPS[this.selectedMapId] || MAPS.stage1;
-    renderMapThumbnail(this.dom.selectedStageThumb, selectedCfg, 320, 190);
+    this.renderCachedMapThumbnail(this.dom.selectedStageThumb, selectedCfg, 320, 190);
 
     this.dom.briefBiomeLabel.textContent = selectedCfg.biomeLabel;
     this.dom.briefStageTitle.textContent = `Bölüm ${selectedCfg.stageNumber}: ${selectedCfg.name}`;
@@ -526,9 +613,24 @@ export class MenuManager {
     }
   }
 
+  renderCachedMapThumbnail(canvas, mapConfig, w, h) {
+    let bgCanvas = this.mapThumbCache.get(mapConfig.id);
+    if (!bgCanvas) {
+      const tempGrid = new Grid(12, 8, 80, mapConfig);
+      const offscreen = document.createElement('canvas');
+      const tempRenderer = new Renderer(offscreen, tempGrid);
+      bgCanvas = tempRenderer.bgCanvas;
+      this.mapThumbCache.set(mapConfig.id, bgCanvas);
+    }
+    setupHiDPICanvas(canvas, w, h, (ctx) => {
+      ctx.drawImage(bgCanvas, 0, 0, w, h);
+    });
+  }
+
   renderOverlandCampaignMap() {
     const W = 760;
     const H = 480;
+    const t = this.dioramaTime;
     const starsByMap = this.storage.stats.starsByMap;
 
     setupHiDPICanvas(this.dom.campaignMapCanvas, W, H, (ctx) => {
@@ -554,31 +656,44 @@ export class MenuManager {
         ctx.fill();
       }
 
-      ctx.strokeStyle = '#4e9ab0';
-      ctx.lineWidth = 22;
+      // Akan nehir ve hareketli köpük çizgileri
+      ctx.save();
+      ctx.strokeStyle = '#3f8ca3';
+      ctx.lineWidth = 24;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(335, -10);
       ctx.bezierCurveTo(310, 160, 385, 300, 340, H + 10);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(210, 245, 255, 0.45)';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(220, 248, 255, 0.52)';
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([12, 18]);
+      ctx.lineDashOffset = -t * 24;
       ctx.stroke();
+      ctx.restore();
 
       ctx.font = '800 12px "Plus Jakarta Sans", sans-serif';
-      ctx.fillStyle = 'rgba(255, 248, 226, 0.85)';
+      ctx.fillStyle = 'rgba(255, 248, 226, 0.88)';
       ctx.textAlign = 'center';
       ctx.fillText('I. GÜNEŞLİ BAHÇE', 155, 28);
       ctx.fillText('II. ALACAKARANLIK AVLU', 465, 28);
       ctx.fillText('III. SONBAHAR KİLERİ', 665, 28);
 
+      // Rüzgarda hafifçe nefes alan bölge ağaçları
       const trees = [
-        [55, 160, '#4f8528'], [195, 85, '#59942e'], [125, 420, '#477823'],
-        [415, 310, '#365c37'], [545, 95, '#3b633c'], [520, 415, '#355936'],
-        [635, 115, '#c96a24'], [715, 245, '#d98c26'], [610, 425, '#b85221'],
+        [55, 160, '#4f8528'],
+        [195, 85, '#59942e'],
+        [125, 420, '#477823'],
+        [415, 310, '#365c37'],
+        [545, 95, '#3b633c'],
+        [520, 415, '#355936'],
+        [635, 115, '#c96a24'],
+        [715, 245, '#d98c26'],
+        [610, 425, '#b85221'],
       ];
-      for (const [tx, ty, tc] of trees) {
+      trees.forEach(([tx, ty, tc], idx) => {
+        const swayX = Math.sin(t * 1.7 + idx) * 1.6;
         ctx.fillStyle = 'rgba(20, 28, 10, 0.25)';
         ctx.beginPath();
         ctx.arc(tx + 3, ty + 5, 15, 0, Math.PI * 2);
@@ -588,9 +703,23 @@ export class MenuManager {
         ctx.strokeStyle = 'rgba(24, 32, 12, 0.65)';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(tx, ty, 15, 0, Math.PI * 2);
+        ctx.arc(tx + swayX, ty, 15, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+      });
+
+      // Sonbahar bölgesinde uçuşan yapraklar
+      for (let i = 0; i < 5; i++) {
+        const lx = 560 + ((i * 47 + t * 18) % 190);
+        const ly = 50 + ((i * 83 + t * 14 + Math.sin(t * 2 + i) * 12) % (H - 80));
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(t * 1.5 + i);
+        ctx.fillStyle = i % 2 === 0 ? '#e36c22' : '#f2b233';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 4, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
       const pts = MAP_ORDER.map((id) => ({
@@ -600,9 +729,10 @@ export class MenuManager {
         y: MAPS[id].worldPos.y * H,
       }));
 
+      // Akan sefer patikası
       ctx.save();
-      ctx.strokeStyle = 'rgba(54, 32, 14, 0.75)';
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(54, 32, 14, 0.78)';
+      ctx.lineWidth = 7.5;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
@@ -612,24 +742,29 @@ export class MenuManager {
       }
       ctx.stroke();
 
-      ctx.strokeStyle = '#f5dfb3';
+      ctx.strokeStyle = '#f8e4ba';
       ctx.lineWidth = 3.2;
       ctx.setLineDash([7, 7]);
+      ctx.lineDashOffset = -t * 16;
       ctx.stroke();
       ctx.restore();
+
+      let selectedPt = pts[0];
 
       for (const pt of pts) {
         const isSelected = pt.id === this.selectedMapId;
         const isHovered = pt.id === this.hoveredMapId;
         const earnedStars = starsByMap[pt.id] || 0;
         const multiLane = pt.cfg.paths.length > 1;
+        if (isSelected) selectedPt = pt;
 
         ctx.save();
         ctx.translate(pt.x, pt.y);
 
         if (isSelected || isHovered) {
+          const pulseR = isSelected ? 28.5 + Math.sin(t * 4.2) * 2.4 : 26;
           ctx.beginPath();
-          ctx.arc(0, 0, isSelected ? 29 : 26, 0, Math.PI * 2);
+          ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
           ctx.fillStyle = isSelected ? 'rgba(255, 224, 112, 0.38)' : 'rgba(255, 244, 198, 0.25)';
           ctx.fill();
           ctx.strokeStyle = isSelected ? '#ffe066' : '#fff5d6';
@@ -683,6 +818,11 @@ export class MenuManager {
         }
 
         ctx.restore();
+      }
+
+      // Seçili düğümün üzerinde sallanan illüstratif Kedi Öncü Sancağı
+      if (selectedPt) {
+        drawCatScoutPin(ctx, selectedPt.x, selectedPt.y - 28 + Math.sin(t * 4) * 3, t);
       }
     });
   }
@@ -748,7 +888,8 @@ export class MenuManager {
 
       const showcaseCanvas = document.createElement('canvas');
       showcaseCanvas.className = 'codex-showcase-canvas';
-      renderCatVariantShowcase(showcaseCanvas, cfg, this.codexPreviewVariant);
+      this.activeShowcaseCanvas = showcaseCanvas;
+      renderCatVariantShowcase(showcaseCanvas, cfg, this.codexPreviewVariant, this.dioramaTime);
 
       const heroCopy = document.createElement('div');
       heroCopy.className = 'codex-hero-copy';
@@ -773,7 +914,7 @@ export class MenuManager {
         vb.addEventListener('click', () => {
           this.sound.playUiClick();
           this.codexPreviewVariant = v;
-          renderCatVariantShowcase(showcaseCanvas, cfg, v);
+          renderCatVariantShowcase(showcaseCanvas, cfg, v, this.dioramaTime);
           variantSwitch.querySelectorAll('.variant-pill').forEach((el) => el.classList.remove('is-active'));
           vb.classList.add('is-active');
         });
@@ -830,7 +971,8 @@ export class MenuManager {
 
     const showcaseCanvas = document.createElement('canvas');
     showcaseCanvas.className = 'codex-showcase-canvas';
-    renderPestShowcase(showcaseCanvas, pCfg);
+    this.activeShowcaseCanvas = showcaseCanvas;
+    renderPestShowcase(showcaseCanvas, pCfg, this.dioramaTime);
 
     const heroCopy = document.createElement('div');
     heroCopy.className = 'codex-hero-copy';
@@ -864,6 +1006,17 @@ export class MenuManager {
     pane.append(topHero, statsBar, counterBox);
   }
 
+  renderActiveCodexShowcase() {
+    if (!this.activeShowcaseCanvas) return;
+    if (this.codexCategory === 'cats') {
+      const cfg = CAT_TYPES[this.codexSelectedId];
+      if (cfg) renderCatVariantShowcase(this.activeShowcaseCanvas, cfg, this.codexPreviewVariant, this.dioramaTime);
+    } else {
+      const pCfg = PEST_TYPES[this.codexSelectedId];
+      if (pCfg) renderPestShowcase(this.activeShowcaseCanvas, pCfg, this.dioramaTime);
+    }
+  }
+
   syncSettingsControls() {
     const s = this.storage.settings;
     const pct = Math.round(this.sound.volume * 100);
@@ -883,9 +1036,15 @@ export class MenuManager {
     if (this.currentScreen === 'game') return;
     this.dioramaTime += dt;
 
+    if (this.currentScreen === 'stageSelect') {
+      this.renderOverlandCampaignMap();
+    } else if (this.currentScreen === 'codex') {
+      this.renderActiveCodexShowcase();
+    }
+
     this.dioramaSpawnTimer -= dt;
     if (this.dioramaSpawnTimer <= 0 && this.dioramaPests.length < 18) {
-      const pool = ['ant', 'roach', 'locust', 'wasp', 'beetle', 'healer'];
+      const pool = ['ant', 'roach', 'locust', 'wasp', 'beetle', 'healer', 'spitter'];
       const pick = PEST_TYPES[pool[Math.floor(Math.random() * pool.length)]];
       const p = new Pest(pick, this.dioramaGrid.waypoints, 0.9, 1.0);
       if (this.dioramaTime < 0.5) {
@@ -927,7 +1086,13 @@ export class MenuManager {
           if (r.killed) this.dioramaEffects.spawnPestDefeat(pr.target.x, pr.target.y, pr.target, 0);
         }
       },
-      resolveThornImpact() {},
+      resolveThornImpact: (pr) => {
+        if (pr.target && !pr.target.dead) {
+          pr.target.applyBleed(pr.bleedDps, pr.bleedDuration, pr.ownerCat);
+          const r = pr.target.takeDamage(pr.damage, { ignoreArmor: 0.35 });
+          if (r.killed) this.dioramaEffects.spawnPestDefeat(pr.target.x, pr.target.y, pr.target, 0);
+        }
+      },
       resolveMortarImpact: (pr) => {
         this.dioramaEffects.spawnMortarExplosion(pr.x, pr.y, pr.splashRadius);
         for (const p of this.dioramaPests) {
@@ -979,6 +1144,7 @@ export class MenuManager {
         hazards: [],
         effects: this.dioramaEffects,
         economy: { canAfford: () => true },
+        waveActive: true,
         placingCatConfig: null,
         selectedCat: null,
         hoveredCell: null,
@@ -991,6 +1157,64 @@ export class MenuManager {
 function setToggleBtn(btn, enabled) {
   btn.textContent = enabled ? 'Açık' : 'Kapalı';
   btn.setAttribute('aria-pressed', String(enabled));
+}
+
+function drawCatScoutPin(ctx, x, y, time) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Dalgalanan kehribar sancak
+  const wave = Math.sin(time * 6) * 2.2;
+  ctx.strokeStyle = '#381e0a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(8, 8);
+  ctx.lineTo(8, -14);
+  ctx.stroke();
+
+  ctx.fillStyle = '#eb8c24';
+  ctx.strokeStyle = '#381e0a';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(8, -14);
+  ctx.quadraticCurveTo(16, -13 + wave, 22, -9 + wave * 0.6);
+  ctx.lineTo(8, -4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Minik kedi öncü rozeti
+  ctx.fillStyle = '#fcf4e3';
+  ctx.strokeStyle = '#2b1708';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-6, -3);
+  ctx.lineTo(-9, -11);
+  ctx.lineTo(-2, -7);
+  ctx.lineTo(2, -7);
+  ctx.lineTo(9, -11);
+  ctx.lineTo(6, -3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#2b1708';
+  ctx.beginPath();
+  ctx.arc(-2.8, -0.5, 1.3, 0, Math.PI * 2);
+  ctx.arc(2.8, -0.5, 1.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#d86d68';
+  ctx.beginPath();
+  ctx.arc(0, 2.2, 1.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
 }
 
 function drawTinyMapStar(ctx, cx, cy, lit) {
@@ -1011,30 +1235,57 @@ function drawTinyMapStar(ctx, cx, cy, lit) {
   ctx.stroke();
 }
 
-function renderMapThumbnail(canvas, mapConfig, w, h) {
-  const tempGrid = new Grid(12, 8, 80, mapConfig);
-  const offscreen = document.createElement('canvas');
-  const tempRenderer = new Renderer(offscreen, tempGrid);
-
-  setupHiDPICanvas(canvas, w, h, (ctx) => {
-    ctx.drawImage(tempRenderer.bgCanvas, 0, 0, w, h);
-  });
-}
-
-function renderCatVariantShowcase(canvas, cfg, variant) {
+function renderCatVariantShowcase(canvas, cfg, variant, time = 1.2) {
   setupHiDPICanvas(canvas, 108, 108, (ctx) => {
     const bg = ctx.createRadialGradient(54, 54, 10, 54, 54, 56);
     bg.addColorStop(0, '#85ba48');
-    bg.addColorStop(1, '#5b8a2b');
+    bg.addColorStop(1, '#558227');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 108, 108);
+
+    // İnce çim dokusu
+    ctx.strokeStyle = 'rgba(54, 88, 22, 0.35)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(18, 86);
+    ctx.lineTo(15, 79);
+    ctx.moveTo(88, 26);
+    ctx.lineTo(91, 19);
+    ctx.stroke();
 
     const level = variant.startsWith('4') ? 4 : Number(variant);
     const specBranch = variant === '4B' ? 'B' : variant === '4A' ? 'A' : null;
 
+    // Her 2.2 saniyede bir canlı imza saldırı animasyonu gösterimi
+    const cycle = time % 2.2;
+    const attackDuration = 0.32;
+    const attackTimer = cycle < attackDuration ? attackDuration - cycle : 0;
+    const blinkCycle = time % 3.6;
+    const blinkTimer = blinkCycle < 0.12 ? 0.12 - blinkCycle : 0;
+    const twitchCycle = time % 2.9;
+    const earTwitchProgress = twitchCycle < 0.2 ? 1 - twitchCycle / 0.2 : 0;
+
     ctx.save();
     ctx.translate(54, 50);
     ctx.scale(1.22, 1.22);
+
+    // Saldırı esnasında pençe veya aura önizleme halkası
+    if (attackTimer > 0) {
+      const swingT = 1 - attackTimer / attackDuration;
+      ctx.save();
+      ctx.globalAlpha = (1 - swingT) * 0.75;
+      ctx.strokeStyle = specBranch === 'B' ? '#7ce8ff' : '#ffe27a';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      if (cfg.id === 'tekir' && variant === '4A') {
+        ctx.arc(0, 0, 26 + swingT * 10, 0, Math.PI * 1.85);
+      } else {
+        ctx.arc(4, 0, 22 + swingT * 8, -0.8, 0.35);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     drawCatOnField(ctx, {
       typeId: cfg.id,
       config: cfg,
@@ -1044,43 +1295,50 @@ function renderCatVariantShowcase(canvas, cfg, variant) {
       isWebbed: false,
       x: 0,
       y: 0,
-      angle: -Math.PI / 6,
-      animTime: 1.2,
+      angle: -Math.PI / 6 + Math.sin(time * 1.2) * 0.08,
+      animTime: time,
       placeTimer: 1,
       placeDuration: 1,
-      attackTimer: 0,
-      attackDuration: 0.2,
-      earTwitchProgress: 0,
+      attackTimer,
+      attackDuration,
+      earTwitchProgress,
       earTwitchSide: 1,
-      blinkTimer: 0,
-      swipeSide: 1,
+      blinkTimer,
+      swipeSide: Math.floor(time / 2.2) % 2 === 0 ? 1 : -1,
     });
     ctx.restore();
   });
 }
 
-function renderPestShowcase(canvas, pCfg) {
+function renderPestShowcase(canvas, pCfg, time = 1.1) {
   setupHiDPICanvas(canvas, 108, 108, (ctx) => {
     const bg = ctx.createRadialGradient(54, 54, 8, 54, 54, 56);
-    bg.addColorStop(0, '#e8dabf');
+    bg.addColorStop(0, '#ebe0c7');
     bg.addColorStop(1, '#c9b28d');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 108, 108);
 
+    // Taş patika çerçeve çizgileri
+    ctx.strokeStyle = 'rgba(138, 110, 74, 0.32)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(10, 10, 88, 88, 12);
+    ctx.stroke();
+
     ctx.save();
     ctx.translate(54, 56);
-    const sc = pCfg.isBoss ? 1.32 : 1.75;
+    const sc = pCfg.isBoss ? 1.32 : 1.72;
     ctx.scale(sc, sc);
     drawPest(ctx, {
       typeId: pCfg.id,
       isBoss: false,
       flying: pCfg.flying,
-      isStealthed: false,
-      isCurled: false,
+      isStealthed: pCfg.id === 'spider' && Math.sin(time * 1.8) > 0.55,
+      isCurled: pCfg.id === 'pillbug' && time % 4.2 > 3.2,
       isBleeding: false,
       exposeTimer: 0,
       catnipTimer: 0,
-      rallyBoostTimer: 0,
+      rallyBoostTimer: pCfg.id === 'stagBoss' && time % 3 < 0.9 ? 1 : 0,
       palette: pCfg.palette,
       radius: pCfg.radius,
       armor: pCfg.armor,
@@ -1090,9 +1348,9 @@ function renderPestShowcase(canvas, pCfg) {
       maxHp: pCfg.maxHp,
       x: 0,
       y: 0,
-      angle: -Math.PI / 6,
-      walkCycle: 1.1,
-      wingPhase: 0.8,
+      angle: -Math.PI / 6 + Math.sin(time * 1.3) * 0.1,
+      walkCycle: time * 7.5,
+      wingPhase: time * 26,
       wobbleSeed: 0,
       hitFlash: 0,
       hitJolt: 0,

@@ -24,6 +24,8 @@
   flex-shrink: 0;
   margin: 4px 0 -18px -2px;
   filter: drop-shadow(0 4px 6px rgba(16, 8, 3, 0.45));
+  transform-origin: top center;
+  animation: pennantSway 4.6s ease-in-out infinite;
 }
 
 .hud-menu-btn {
@@ -107,14 +109,18 @@
 }
 
 .vital-value {
+  display: inline-block;
   font-family: var(--font-sans);
   font-size: 0.98rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--ink-dark);
+  transform-origin: left center;
 }
 
 .btn-wave-cta {
+  position: relative;
+  overflow: hidden;
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -133,7 +139,24 @@
   box-shadow: 0 4px 9px rgba(22, 11, 3, 0.38), inset 0 1.5px 0 rgba(255, 238, 190, 0.65);
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 0.12s var(--ease-out), filter 0.15s ease;
+  transition: transform 0.14s var(--ease-arrive), filter 0.16s ease, box-shadow 0.2s ease;
+}
+
+.btn-wave-cta.is-ready-pulse:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 44px;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 248, 220, 0.42) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-140px) skewX(-18deg);
+  animation: ctaSheenSweep 3.4s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .btn-wave-cta:hover:not(:disabled) {
@@ -394,6 +417,11 @@
   background: #f8efdc;
   border: 1.5px solid rgba(110, 76, 42, 0.34);
   display: block;
+  transition: transform 0.16s var(--ease-arrive);
+}
+
+.cat-slot:hover:not(.is-unaffordable) .cat-slot-portrait {
+  transform: scale(1.06) rotate(-2deg);
 }
 
 .cat-key-pip {
@@ -1012,6 +1040,44 @@
 
 .btn-sell:hover {
   background: #efc8bf;
+}
+
+.btn-upgrade,
+.mastery-branch-btn,
+.priority-pill,
+.sidebar-tab {
+  transition: transform 0.14s var(--ease-arrive), filter 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-upgrade:hover:not(:disabled),
+.mastery-branch-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.btn-upgrade:active:not(:disabled),
+.mastery-branch-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@keyframes pennantSway {
+  0%,
+  100% {
+    transform: rotate(-1.6deg);
+  }
+  50% {
+    transform: rotate(1.8deg);
+  }
+}
+
+@keyframes ctaSheenSweep {
+  0%,
+  55% {
+    transform: translateX(-150px) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220px) skewX(-18deg);
+  }
 }
 
 @media (max-width: 1280px) {

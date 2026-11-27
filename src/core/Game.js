@@ -92,11 +92,15 @@ export class Game {
 
     this.bannerTimeout = null;
     this.toastTimeout = null;
+    this.prevFood = this.economy.food;
+    this.prevLives = this.economy.lives;
+    this.lastContextMode = 'intel';
 
     this.dom = this.collectDomRefs();
     this.renderer = new Renderer(this.dom.canvas, this.grid);
 
     renderBotanicalBackdrop(this.dom.backdropCanvas);
+    window.addEventListener('resize', () => renderBotanicalBackdrop(this.dom.backdropCanvas));
     renderAllStaticHudIcons(this.dom, { paused: this.paused, muted: this.sound.muted });
     this.updateVolumeSliderFill();
 
@@ -106,6 +110,10 @@ export class Game {
     this.syncFullHud();
 
     this.menuManager = new MenuManager(this);
+  }
+
+  get waveActive() {
+    return this.waveManager.waveActive;
   }
 
   collectDomRefs() {
@@ -465,12 +473,12 @@ export class Game {
 
     this.dom.pauseStageBtn.addEventListener('click', () => {
       this.sound.playUiClick();
-      this.menuManager.showScreen('stageSelect');
+      this.menuManager.navigateTo('stageSelect', { biome: this.grid.biome });
     });
 
     this.dom.pauseExitMenuBtn.addEventListener('click', () => {
       this.sound.playUiClick();
-      this.menuManager.showScreen('mainMenu');
+      this.menuManager.navigateTo('mainMenu', { biome: this.grid.biome });
     });
 
     this.dom.tipsBtn.addEventListener('click', () => {
@@ -495,9 +503,8 @@ export class Game {
       const idx = MAP_ORDER.indexOf(this.grid.mapId);
       const nextId = MAP_ORDER[idx + 1];
       if (nextId) {
-        this.menuManager.selectedMapId = nextId;
         this.sound.playWaveStart(false);
-        this.startNewMatch(nextId, this.waveManager.difficulty.id);
+        this.menuManager.transitionToMatch(nextId, this.waveManager.difficulty.id);
       }
     });
 
@@ -514,7 +521,7 @@ export class Game {
     this.dom.endStageSelectBtn.addEventListener('click', () => {
       this.sound.playUiClick();
       this.hasActiveMatch = false;
-      this.menuManager.showScreen('stageSelect');
+      this.menuManager.navigateTo('stageSelect', { biome: this.grid.biome });
     });
 
     this.dom.muteBtn.addEventListener('click', () => {
@@ -772,7 +779,7 @@ export class Game {
     cat.chooseSpecialization(branchKey);
     this.recalculateSupportAuras();
     this.sound.playUpgrade(true);
-    this.effects.spawnUpgradeBurst(cat.x, cat.y, true);
+    this.effects.spawnUpgradeBurst(cat.x, cat.y, true, branchKey);
     this.showToast(`Uzmanlık Açıldı: ${spec.title}!`);
     this.syncContextSidebar();
   }
@@ -898,9 +905,12 @@ export class Game {
   }
 
   tick(dt) {
-    if (this.menuManager && this.menuManager.currentScreen !== 'game') {
-      this.menuManager.tickDiorama(dt);
-      return;
+    if (this.menuManager) {
+      this.menuManager.updateTransition(dt);
+      if (this.menuManager.currentScreen !== 'game') {
+        this.menuManager.tickDiorama(dt);
+        return;
+      }
     }
 
     const tipsOpen = !this.dom.tipsOverlay.hidden;
@@ -1441,9 +1451,42 @@ export class Game {
     this.syncContextSidebar();
   }
 
+  pulseHudValue(el, cls) {
+    if (!el) return;
+    el.classList.remove('is-gain', 'is-loss');
+    el.classList.add(cls);
+    if (typeof el.animate === 'function') {
+      const isGain = cls === 'is-gain';
+      el.animate(
+        isGain
+          ? [
+              { transform: 'scale(1)', color: '#28180b' },
+              { transform: 'scale(1.18)', color: '#2a7a32' },
+              { transform: 'scale(1)', color: '#28180b' },
+            ]
+          : [
+              { transform: 'translateX(0) scale(1)', color: '#28180b' },
+              { transform: 'translateX(-3px) scale(1.16)', color: '#b82e1f' },
+              { transform: 'translateX(3px) scale(1.12)', color: '#b82e1f' },
+              { transform: 'translateX(0) scale(1)', color: '#28180b' },
+            ],
+        { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+      );
+    }
+  }
+
   syncHudEconomy() {
     this.dom.livesValue.textContent = String(this.economy.lives);
     this.dom.foodValue.textContent = String(this.economy.food);
+
+    if (this.economy.food > this.prevFood) {
+      this.pulseHudValue(this.dom.foodValue, 'is-gain');
+    }
+    if (this.economy.lives < this.prevLives) {
+      this.pulseHudValue(this.dom.livesValue, 'is-loss');
+    }
+    this.prevFood = this.economy.food;
+    this.prevLives = this.economy.lives;
 
     for (const [id, btn] of this.rosterButtons.entries()) {
       const affordable = this.economy.canAfford(CAT_TYPES[id].cost);
@@ -1469,9 +1512,12 @@ export class Game {
 
     if (this.waveManager.waveActive) {
       this.dom.startWaveBtn.disabled = true;
+      this.dom.startWaveBtn.classList.remove('is-ready-pulse');
       this.dom.startWaveBtnText.textContent = 'Dalga Sürüyor...';
     } else {
-      this.dom.startWaveBtn.disabled = this.status !== 'playing';
+      const ready = this.status === 'playing';
+      this.dom.startWaveBtn.disabled = !ready;
+      this.dom.startWaveBtn.classList.toggle('is-ready-pulse', ready);
       this.dom.startWaveBtnText.textContent = `${waveNum}. Dalgayı Başlat`;
     }
   }
@@ -1492,10 +1538,15 @@ export class Game {
   }
 
   syncContextSidebar() {
+    const nextMode = this.selectedCat ? 'inspector' : this.placingCatConfig ? 'preview' : 'intel';
+    const modeChanged = nextMode !== this.lastContextMode;
+    this.lastContextMode = nextMode;
+
     if (this.selectedCat) {
       this.dom.waveIntelView.hidden = true;
       this.dom.placementPreviewView.hidden = true;
       this.dom.catInspectorView.hidden = false;
+      if (modeChanged) this.triggerViewSwapAnim(this.dom.catInspectorView);
       this.renderCatInspector(this.selectedCat);
       return;
     }
@@ -1504,6 +1555,7 @@ export class Game {
       this.dom.waveIntelView.hidden = true;
       this.dom.catInspectorView.hidden = true;
       this.dom.placementPreviewView.hidden = false;
+      if (modeChanged) this.triggerViewSwapAnim(this.dom.placementPreviewView);
       this.renderPlacementPreview(this.placingCatConfig);
       return;
     }
@@ -1511,7 +1563,23 @@ export class Game {
     this.dom.placementPreviewView.hidden = true;
     this.dom.catInspectorView.hidden = true;
     this.dom.waveIntelView.hidden = false;
+    if (modeChanged) this.triggerViewSwapAnim(this.dom.waveIntelView);
     this.renderWaveIntel();
+  }
+
+  triggerViewSwapAnim(el) {
+    if (!el) return;
+    el.classList.remove('is-swapping');
+    el.classList.add('is-swapping');
+    if (typeof el.animate === 'function') {
+      el.animate(
+        [
+          { opacity: 0.4, transform: 'translateY(5px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        { duration: 185, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+      );
+    }
   }
 
   renderWaveIntel() {
