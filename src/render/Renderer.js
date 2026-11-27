@@ -48,6 +48,9 @@ export class Renderer {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const ts = this.grid.tileSize;
+    const biome = this.grid.biome || 'garden';
+    const grassA = biome === 'autumn' ? '#8c913b' : biome === 'courtyard' ? '#517a48' : '#76aa3e';
+    const grassB = biome === 'autumn' ? '#7f8432' : biome === 'courtyard' ? '#476e3f' : '#6b9d35';
 
     for (let r = 0; r < this.grid.rows; r++) {
       for (let c = 0; c < this.grid.cols; c++) {
@@ -55,18 +58,18 @@ export class Renderer {
         const y = r * ts;
         const checker = (r + c) % 2 === 0;
 
-        ctx.fillStyle = checker ? '#76aa3e' : '#6b9d35';
+        ctx.fillStyle = checker ? grassA : grassB;
         ctx.fillRect(x, y, ts, ts);
 
         const seed = hash2D(c, r);
-        ctx.fillStyle = seed > 0.5 ? 'rgba(156, 198, 92, 0.22)' : 'rgba(66, 102, 30, 0.14)';
+        ctx.fillStyle = seed > 0.5 ? 'rgba(186, 212, 102, 0.16)' : 'rgba(38, 62, 18, 0.14)';
         ctx.beginPath();
         ctx.arc(x + 22 + seed * 30, y + 24 + ((seed * 7) % 1) * 28, 17, 0, Math.PI * 2);
         ctx.fill();
 
         const tile = this.grid.getTile(c, r);
         if (tile && tile.type === TILE_TYPES.GRASS) {
-          drawGrassTufts(ctx, x, y, ts, c, r);
+          drawGrassTufts(ctx, x, y, ts, c, r, biome);
         }
       }
     }
@@ -111,8 +114,13 @@ export class Renderer {
       }
     }
 
-    const entry = this.grid.pathCells[0];
-    drawGardenGateEntry(ctx, entry.col * ts, entry.row * ts, ts);
+    // Tüm haşere giriş kapılarını işaretle (tekli, ikili veya üçlü kollar)
+    const entries = this.grid.entryCells || [this.grid.pathCells[0]];
+    for (const entry of entries) {
+      if (entry) {
+        drawGardenGateEntry(ctx, entry.col * ts, entry.row * ts, ts, this.grid.rows);
+      }
+    }
 
     drawCanopyShadows(ctx, this.logicalWidth, this.logicalHeight);
     drawArenaCornerLeaves(ctx, this.logicalWidth, this.logicalHeight);
@@ -382,14 +390,14 @@ function drawRangeCircle(ctx, cx, cy, radius, valid, time, isSupport = false) {
   ctx.restore();
 }
 
-function drawGrassTufts(ctx, x, y, ts, col, row) {
+function drawGrassTufts(ctx, x, y, ts, col, row, biome = 'garden') {
   const s1 = hash2D(col * 3 + 1, row * 7 + 2);
   const s2 = hash2D(col * 5 + 4, row * 3 + 9);
 
   if (s1 > 0.34) {
     const tx = x + 16 + s1 * (ts - 32);
     const ty = y + 18 + s2 * (ts - 34);
-    ctx.strokeStyle = '#4c7624';
+    ctx.strokeStyle = biome === 'autumn' ? '#636120' : biome === 'courtyard' ? '#33522c' : '#4c7624';
     ctx.lineWidth = 1.6;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -400,6 +408,17 @@ function drawGrassTufts(ctx, x, y, ts, col, row) {
     ctx.moveTo(tx, ty);
     ctx.quadraticCurveTo(tx + 4, ty - 5, tx + 6, ty - 8);
     ctx.stroke();
+  }
+
+  if (biome === 'autumn' && s2 > 0.62) {
+    // Sonbahar dökülmüş akçaağaç yaprakları
+    const lx = x + 16 + ((s1 * 49) % (ts - 32));
+    const ly = y + 16 + ((s2 * 43) % (ts - 32));
+    ctx.fillStyle = s1 > 0.5 ? '#d96926' : '#e8a829';
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, 4.2, 2.4, s1 * 3, 0, Math.PI * 2);
+    ctx.fill();
+    return;
   }
 
   if (s2 > 0.8) {
@@ -449,16 +468,53 @@ function drawStonePathTile(ctx, x, y, ts, col, row) {
   }
 }
 
-function drawGardenGateEntry(ctx, x, y, ts) {
+function drawGardenGateEntry(ctx, x, y, ts, totalRows = 8) {
   ctx.save();
-  for (const py of [y + 3, y + ts - 15]) {
-    ctx.fillStyle = '#6b4428';
-    ctx.strokeStyle = '#38200f';
-    ctx.lineWidth = 1.6;
+  const row = Math.round(y / ts);
+  const col = Math.round(x / ts);
+
+  if (col === 0) {
+    for (const py of [y + 3, y + ts - 15]) {
+      ctx.fillStyle = '#6b4428';
+      ctx.strokeStyle = '#38200f';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(x + 2, py, 13, 12, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Kırmızı-kehribar giriş uyarı oku
+    ctx.fillStyle = 'rgba(188, 66, 42, 0.72)';
     ctx.beginPath();
-    ctx.roundRect(x + 2, py, 13, 12, 3);
+    ctx.moveTo(x + 28, y + ts * 0.5);
+    ctx.lineTo(x + 16, y + ts * 0.5 - 7);
+    ctx.lineTo(x + 16, y + ts * 0.5 + 7);
+    ctx.closePath();
     ctx.fill();
-    ctx.stroke();
+  } else if (row === 0 || row === totalRows - 1) {
+    const isTop = row === 0;
+    for (const px of [x + 3, x + ts - 15]) {
+      ctx.fillStyle = '#6b4428';
+      ctx.strokeStyle = '#38200f';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(px, isTop ? y + 2 : y + ts - 14, 12, 12, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(188, 66, 42, 0.72)';
+    ctx.beginPath();
+    if (isTop) {
+      ctx.moveTo(x + ts * 0.5, y + 28);
+      ctx.lineTo(x + ts * 0.5 - 7, y + 16);
+      ctx.lineTo(x + ts * 0.5 + 7, y + 16);
+    } else {
+      ctx.moveTo(x + ts * 0.5, y + ts - 28);
+      ctx.lineTo(x + ts * 0.5 - 7, y + ts - 16);
+      ctx.lineTo(x + ts * 0.5 + 7, y + ts - 16);
+    }
+    ctx.closePath();
+    ctx.fill();
   }
   ctx.restore();
 }

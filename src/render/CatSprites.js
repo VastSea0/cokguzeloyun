@@ -130,6 +130,22 @@ export function drawCatOnField(ctx, cat, isSelected = false) {
   drawHead(ctx, cat, pal, attackSwing);
   ctx.restore();
 
+  // Reçine ağına yakalanmış kedide yapışkan turkuaz ağ çizgileri
+  if (cat.isWebbed) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(92, 238, 212, 0.85)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-16, -12);
+    ctx.lineTo(16, 12);
+    ctx.moveTo(-16, 12);
+    ctx.lineTo(16, -12);
+    ctx.moveTo(0, -18);
+    ctx.lineTo(0, 18);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Dönmeyen net seviye yıldız rozeti (Sv.2, Sv.3 ve Sv.4 A/B için her zaman okunaklı!)
   if (!cat.isGhost && level >= 2) {
     drawLevelStarsBadge(ctx, level, cat.specBranch);
