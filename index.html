@@ -6,7 +6,7 @@
   <title>Pati Nöbeti — Kediler vs. Haşereler</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800;9..144,900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles/theme.css" />
   <link rel="stylesheet" href="./styles/main.css" />
   <link rel="stylesheet" href="./styles/hud.css" />
@@ -16,74 +16,137 @@
   <canvas id="backdropCanvas" class="backdrop-canvas" aria-hidden="true"></canvas>
   <canvas id="menuDioramaCanvas" class="diorama-canvas" width="960" height="640" aria-hidden="true"></canvas>
 
-  <!-- 1. ANA MENÜ EKRANI -->
-  <section id="screenMainMenu" class="screen-page" aria-label="Ana menü">
-    <div class="main-menu-board">
-      <canvas id="menuHeroCrest" class="menu-crest" width="78" height="78" aria-hidden="true"></canvas>
-      <h1 class="menu-game-title">Pati Nöbeti</h1>
-      <span class="menu-ribbon-sub">Kediler vs. Haşereler · Bahçe Savunması</span>
+  <!-- 1. PANORAMİK CANLI SAVAŞ DİORAMALI ANA MENÜ -->
+  <section id="screenMainMenu" class="hero-menu-screen" aria-label="Ana menü">
+    <div class="hero-vignette" aria-hidden="true"></div>
 
-      <dl class="menu-career-strip">
-        <div>
-          <dt>Yıldızlar</dt>
-          <dd id="menuStatStars">0 / 9</dd>
+    <div class="hero-top-bar">
+      <div class="hero-ledger-bar">
+        <div class="ledger-item">
+          <span class="ledger-label">Sefer Yıldızı</span>
+          <strong id="menuStatStars">0 / 30</strong>
         </div>
-        <div>
-          <dt>Zaferler</dt>
-          <dd id="menuStatWins">0</dd>
+        <span class="ledger-divider"></span>
+        <div class="ledger-item">
+          <span class="ledger-label">Kazanılan Zafer</span>
+          <strong id="menuStatWins">0</strong>
         </div>
-        <div>
-          <dt>Toplam Av</dt>
-          <dd id="menuStatKills">0</dd>
+        <span class="ledger-divider"></span>
+        <div class="ledger-item">
+          <span class="ledger-label">Püskürtülen Haşere</span>
+          <strong id="menuStatKills">0</strong>
         </div>
-      </dl>
-
-      <div class="menu-btn-stack">
-        <button type="button" class="menu-btn menu-btn--resume" id="menuResumeBtn" hidden>
-          <span>Nöbete Devam Et</span>
-        </button>
-        <button type="button" class="menu-btn menu-btn--primary" id="menuPlayBtn">
-          <span>Oyna — Harita ve Zorluk Seç</span>
-        </button>
-        <button type="button" class="menu-btn" id="menuCodexBtn">
-          <span>Ansiklopedi (8 Kedi · 10 Haşere)</span>
-        </button>
-        <button type="button" class="menu-btn" id="menuSettingsBtn">
-          <span>Ayarlar ve Kontroller</span>
-        </button>
       </div>
-    </div>
-  </section>
 
-  <!-- 2. HARİTA VE ZORLUK SEÇİMİ EKRANI -->
-  <section id="screenStageSelect" class="screen-page" aria-label="Harita ve zorluk seçimi" hidden>
-    <div class="subpage-shell">
-      <header class="subpage-header">
-        <button type="button" class="hud-pill-btn" id="stageBackBtn">Ana Menüye Dön</button>
-        <h2 class="subpage-title">Bahçe Haritası ve Zorluk Seçimi</h2>
-        <span class="subpage-spacer">15 Dalga Seferi</span>
-      </header>
-      <div class="subpage-body">
-        <div class="map-cards-grid" id="mapCardsGrid"></div>
-        <div class="stage-bottom-row">
-          <div class="difficulty-selector" id="difficultySelector"></div>
-          <button type="button" class="btn-wave-cta btn-launch-big" id="launchMatchBtn">
-            <span>Nöbeti Başlat!</span>
+      <button type="button" class="hud-pill-btn" id="menuQuickMuteBtn" title="Menü sesini aç/kapat">
+        <canvas id="iconMenuAudio" width="20" height="20" aria-hidden="true"></canvas>
+        <span id="menuQuickMuteLabel">Ses Açık</span>
+      </button>
+    </div>
+
+    <div class="hero-main-grid">
+      <div class="hero-signpost-col">
+        <div class="hero-brand-emblem-wrap">
+          <canvas id="menuHeroCrest" class="hero-crest-canvas" width="92" height="92" aria-hidden="true"></canvas>
+          <div class="hero-title-block">
+            <h1 class="hero-game-title">Pati Nöbeti</h1>
+            <span class="hero-subtitle-ribbon">10 Bölümlük Taktik Kule Savunma</span>
+          </div>
+        </div>
+
+        <nav class="signpost-nav" aria-label="Ana menü seçenekleri">
+          <button type="button" class="plank-btn plank-btn--resume" id="menuResumeBtn" hidden>
+            <canvas id="iconPlankResume" width="26" height="26" aria-hidden="true"></canvas>
+            <span class="plank-btn-text" id="menuResumeText">Aktif Nöbete Dön</span>
           </button>
-        </div>
+
+          <button type="button" class="plank-btn plank-btn--primary" id="menuPlayBtn">
+            <canvas id="iconPlankPlay" width="28" height="28" aria-hidden="true"></canvas>
+            <div class="plank-copy">
+              <strong>Sefer Haritası</strong>
+              <small>10 Bölüm · 3 Bölge · 4 Zorluk</small>
+            </div>
+          </button>
+
+          <button type="button" class="plank-btn" id="menuCodexBtn">
+            <canvas id="iconPlankCodex" width="26" height="26" aria-hidden="true"></canvas>
+            <div class="plank-copy">
+              <strong>Doğa Ansiklopedisi</strong>
+              <small>8 Kedi Uzmanlığı · 12 Haşere Türü</small>
+            </div>
+          </button>
+
+          <button type="button" class="plank-btn" id="menuSettingsBtn">
+            <canvas id="iconPlankSettings" width="26" height="26" aria-hidden="true"></canvas>
+            <div class="plank-copy">
+              <strong>Ayarlar ve Kısayollar</strong>
+              <small>Ses, Sarsıntı, Otomatik Dalga</small>
+            </div>
+          </button>
+        </nav>
+      </div>
+
+      <div class="hero-diorama-caption" aria-hidden="true">
+        <span class="live-battle-pill">Canlı Bahçe Önizlemesi</span>
       </div>
     </div>
   </section>
 
-  <!-- 3. ANSİKLOPEDİ (KOLEKSİYON VE YÜKSELTME REHBERİ) EKRANI -->
+  <!-- 2. 10 BÖLÜMLÜK SEFER DÜNYA HARİTASI EKRANI -->
+  <section id="screenStageSelect" class="screen-page" aria-label="Sefer haritası" hidden>
+    <div class="subpage-shell subpage-shell--wide">
+      <header class="subpage-header">
+        <button type="button" class="hud-pill-btn" id="stageBackBtn">Ana Menü</button>
+        <h2 class="subpage-title">Bahçe Seferi Dünya Haritası (10 Bölüm)</h2>
+        <span class="subpage-spacer" id="campaignStarsSummary">0 / 30 Yıldız</span>
+      </header>
+
+      <div class="campaign-workspace">
+        <div class="overland-map-wrap">
+          <canvas id="campaignMapCanvas" width="760" height="480"></canvas>
+          <div class="stage-quick-pills" id="stageQuickPills" role="tablist" aria-label="Hızlı bölüm seçimi"></div>
+        </div>
+
+        <aside class="stage-briefing-panel">
+          <canvas id="selectedStageThumb" class="stage-thumb-canvas" width="320" height="190"></canvas>
+
+          <div class="briefing-header">
+            <div>
+              <span class="briefing-biome" id="briefBiomeLabel">Güneşli Bahçe</span>
+              <h3 class="briefing-title" id="briefStageTitle">Bölüm 1: Ön Bahçe Kapısı</h3>
+            </div>
+            <span class="briefing-wave-pill" id="briefWaveBadge">16 Dalga</span>
+          </div>
+
+          <div class="briefing-tags-row">
+            <span class="briefing-route-tag" id="briefRouteTag">Tek Hat</span>
+            <span class="briefing-best-tag" id="briefBestWave">Rekor: Yok</span>
+          </div>
+
+          <p class="briefing-desc" id="briefStageDesc"></p>
+
+          <div class="briefing-diff-block">
+            <span class="briefing-diff-label">Zorluk Derecesi Seç:</span>
+            <div class="difficulty-selector" id="difficultySelector"></div>
+          </div>
+
+          <button type="button" class="btn-wave-cta btn-launch-big" id="launchMatchBtn">
+            <span id="launchMatchBtnText">Bölüm 1 Savunmasını Başlat!</span>
+          </button>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. ANSİKLOPEDİ (8 KEDİ · 12 HAŞERE) EKRANI -->
   <section id="screenCodex" class="screen-page" aria-label="Ansiklopedi" hidden>
-    <div class="subpage-shell">
+    <div class="subpage-shell subpage-shell--wide">
       <header class="subpage-header">
         <button type="button" class="hud-pill-btn" id="codexBackBtn">Geri Dön</button>
-        <h2 class="subpage-title">Bahçe Ansiklopedisi</h2>
+        <h2 class="subpage-title">Doğa ve Savunma Ansiklopedisi</h2>
         <div class="codex-tabs">
           <button type="button" class="hud-pill-btn is-active" id="codexTabCats">Kediler (8)</button>
-          <button type="button" class="hud-pill-btn" id="codexTabPests">Haşereler (10)</button>
+          <button type="button" class="hud-pill-btn" id="codexTabPests">Haşereler (12)</button>
         </div>
       </header>
       <div class="subpage-body">
@@ -177,8 +240,8 @@
         <div class="brand-plaque">
           <canvas id="brandEmblem" width="38" height="38" aria-hidden="true"></canvas>
           <div class="brand-copy">
-            <h1 class="brand-title" id="hudMapTitle">Pati Nöbeti</h1>
-            <p class="brand-subtitle" id="waveTitleLabel">1. Dalga · Bahçe Keşifçileri</p>
+            <h1 class="brand-title" id="hudMapTitle">Bölüm 1: Ön Bahçe Kapısı</h1>
+            <p class="brand-subtitle" id="waveTitleLabel">1. Dalga · Ani Keşif Baskını</p>
           </div>
         </div>
       </div>
@@ -189,7 +252,7 @@
             <canvas id="iconLives" width="24" height="24" aria-hidden="true"></canvas>
             <div class="vital-text">
               <span class="vital-label">Kiler Canı</span>
-              <strong class="vital-value" id="livesValue">20</strong>
+              <strong class="vital-value" id="livesValue">18</strong>
             </div>
           </div>
 
@@ -197,7 +260,7 @@
             <canvas id="iconFood" width="24" height="24" aria-hidden="true"></canvas>
             <div class="vital-text">
               <span class="vital-label">Mama</span>
-              <strong class="vital-value" id="foodValue">165</strong>
+              <strong class="vital-value" id="foodValue">120</strong>
             </div>
           </div>
 
@@ -205,7 +268,7 @@
             <canvas id="iconWave" width="24" height="24" aria-hidden="true"></canvas>
             <div class="vital-text">
               <span class="vital-label">Dalga</span>
-              <strong class="vital-value" id="waveValue">1/15</strong>
+              <strong class="vital-value" id="waveValue">1/16</strong>
             </div>
           </div>
         </div>
@@ -266,9 +329,10 @@
               <p id="pauseSubInfo">Kediler nöbet yerinde bekliyor.</p>
               <div class="pause-menu-stack">
                 <button type="button" class="btn-wave-cta" id="resumeOverlayBtn">Savunmaya Devam Et</button>
-                <button type="button" class="hud-pill-btn hud-pill-btn--full" id="pauseCodexBtn">Ansiklopedi ve Yükseltmeler</button>
+                <button type="button" class="hud-pill-btn hud-pill-btn--full" id="pauseCodexBtn">Ansiklopedi (8 Kedi · 12 Haşere)</button>
                 <button type="button" class="hud-pill-btn hud-pill-btn--full" id="pauseSettingsBtn">Ayarlar</button>
-                <button type="button" class="hud-pill-btn hud-pill-btn--full" id="pauseRestartBtn">Haritayı Baştan Başlat</button>
+                <button type="button" class="hud-pill-btn hud-pill-btn--full" id="pauseRestartBtn">Bölümü Baştan Başlat</button>
+                <button type="button" class="hud-pill-btn hud-pill-btn--full" id="pauseStageBtn">Sefer Haritasına Dön</button>
                 <button type="button" class="hud-pill-btn hud-pill-btn--full" id="pauseExitMenuBtn">Ana Menüye Dön</button>
               </div>
             </div>
@@ -276,12 +340,12 @@
 
           <div class="stage-overlay" id="tipsOverlay" hidden>
             <div class="overlay-plaque overlay-plaque--tips">
-              <h2>Taktik ve Sinerji Rehberi</h2>
+              <h2>Savaş ve Sinerji Rehberi</h2>
               <ul class="tips-list">
-                <li><strong>Hava Savunması (4. Dalga+):</strong> Uçan <em>Yaban Arılarını</em> yalnızca <strong>Siyam, Smokin, Ankara, Van</strong> ve <strong>Boz Duman</strong> vurabilir.</li>
-                <li><strong>Kamuflaj Avı (7. Dalga+):</strong> Sinsi <em>Gölge Örümceklerini</em> uzaktan görmek için <strong>Ankara Kedisi</strong> aurası veya <strong>Alacalı Calico</strong> nane bulutu kullan.</li>
-                <li><strong>Zırh ve Kalkanlar:</strong> <strong>Gürbüz Sarman</strong> kabuk zırhını kalıcı kırar; <strong>Asil Van Kedisi</strong> ve <strong>Smokin</strong> kanaması zırhı yok sayar.</li>
-                <li><strong>Sv. 4 Uzmanlık Dalları:</strong> 3. seviyeye ulaşan her kedide iki farklı uzmanlık yolundan (<strong>E</strong> veya <strong>R</strong>) birini seçerek kalıcı süper güç açabilirsin!</li>
+                <li><strong>Hava Akını:</strong> Uçan <em>Yaban Arılarını</em> ve <em>Kızıl Kraliçeyi</em> yalnızca <strong>Siyam, Smokin, Ankara, Van</strong> ve <strong>Boz Duman</strong> vurabilir.</li>
+                <li><strong>Şifacı ve Sabotajcılar:</strong> <em>Zümrüt Şifacıyı</em> <strong>Hırçın Smokin</strong> kanaması %70 bastırır; <em>Reçine Böceğinin</em> kedilere attığı yavaşlatma ağını <strong>Ankara Kedisi</strong> aurası anında temizler!</li>
+                <li><strong>Çoklu Giriş Kıskaçları (Bölüm 5+):</strong> İki veya üç kapılı haritalarda kavşak noktalarını <strong>Sarman</strong>, <strong>Calico</strong> ve <strong>Boz Duman</strong> ile tut.</li>
+                <li><strong>Sv. 4 Uzmanlık Dalları:</strong> 3. seviye kedide <strong>E</strong> (4A) veya <strong>R</strong> (4B) seçerek oyunun gidişatını değiştiren süper yetenekleri aç!</li>
               </ul>
               <button type="button" class="btn-wave-cta" id="closeTipsBtn">Anladım</button>
             </div>
@@ -290,12 +354,12 @@
           <div class="stage-overlay" id="endOverlay" hidden>
             <div class="overlay-plaque">
               <canvas id="endEmblemCanvas" width="84" height="84" aria-hidden="true"></canvas>
-              <h2 id="endTitle">Bahçe Kurtuldu!</h2>
+              <h2 id="endTitle">Bölüm Tamamlandı!</h2>
               <p id="endMessage">Tüm haşere dalgaları püskürtüldü, kiler güvende.</p>
               <dl class="end-stats">
                 <div>
                   <dt>Ulaşılan Dalga</dt>
-                  <dd id="endStatWave">15</dd>
+                  <dd id="endStatWave">16</dd>
                 </div>
                 <div>
                   <dt>Püskürtülen</dt>
@@ -303,13 +367,14 @@
                 </div>
                 <div>
                   <dt>Kalan Can</dt>
-                  <dd id="endStatLives">20</dd>
+                  <dd id="endStatLives">18</dd>
                 </div>
               </dl>
               <div class="overlay-actions">
-                <button type="button" class="btn-wave-cta" id="endRestartBtn">Tekrar Oyna</button>
-                <button type="button" class="hud-pill-btn" id="endlessBtn" hidden>Sonsuz Moda Geç</button>
-                <button type="button" class="hud-pill-btn" id="endStageSelectBtn">Harita Seçimi</button>
+                <button type="button" class="btn-wave-cta" id="nextStageBtn" hidden>Sonraki Bölüme Geç</button>
+                <button type="button" class="hud-pill-btn" id="endRestartBtn">Tekrar Dene</button>
+                <button type="button" class="hud-pill-btn" id="endlessBtn" hidden>Sonsuz Mod</button>
+                <button type="button" class="hud-pill-btn" id="endStageSelectBtn">Sefer Haritası</button>
               </div>
             </div>
           </div>
@@ -344,10 +409,10 @@
           </div>
 
           <div class="footer-right-btns">
-            <button type="button" class="tips-btn" id="hudCodexBtn" title="Kedi ve Haşere Ansiklopedisini aç">
+            <button type="button" class="tips-btn" id="hudCodexBtn" title="Ansiklopediyi aç">
               <span>Ansiklopedi</span>
             </button>
-            <button type="button" class="tips-btn" id="tipsBtn" title="Taktik ipuçlarını göster">
+            <button type="button" class="tips-btn" id="tipsBtn" title="Savaş rehberi">
               <canvas id="iconTips" width="16" height="18" aria-hidden="true"></canvas>
               <span>İpuçları</span>
             </button>
@@ -364,7 +429,7 @@
             </button>
             <button type="button" class="sidebar-tab" id="tabEnvBtn" role="tab" aria-selected="false">
               <canvas id="iconTabEnv" width="18" height="18" aria-hidden="true"></canvas>
-              <span>Çevre Öğeleri</span>
+              <span>Saha Öğeleri</span>
             </button>
           </div>
 
@@ -385,7 +450,7 @@
                 <canvas id="iconIntelFlag" width="18" height="18" aria-hidden="true"></canvas>
                 <h2 class="card-banner-title" id="intelHeading">Sıradaki: 1. Dalga</h2>
               </div>
-              <span class="wave-reward-tag" id="waveRewardTag">+30 Mama</span>
+              <span class="wave-reward-tag" id="waveRewardTag">+18 Mama</span>
             </div>
             <p class="intel-desc" id="intelDescription"></p>
             <div class="pest-preview-list" id="pestPreviewList"></div>
@@ -419,7 +484,7 @@
               <canvas id="inspectorPortrait" width="48" height="48" aria-hidden="true"></canvas>
               <div class="inspector-meta">
                 <div class="insp-role-row">
-                  <span class="inspector-sub" id="inspCatRole">Yakın Pati Avcısı · 0 Av</span>
+                  <span class="inspector-sub" id="inspCatRole">Yakın Kesici · 0 Av</span>
                   <span class="aura-buff-pill" id="inspBuffBadge" hidden>+Aura</span>
                 </div>
                 <div class="priority-pills" id="priorityPills" role="radiogroup" aria-label="Hedef önceliği">
@@ -441,7 +506,7 @@
               <p class="upgrade-box-summary" id="nextUpgradeSummary"></p>
               <button type="button" class="btn-upgrade btn-upgrade--full" id="upgradeCatBtn">
                 <span id="upgradeBtnTitle">Sv. 2 Geliştir (E)</span>
-                <span class="btn-upgrade-cost" id="upgradeBtnCost">55 Mama</span>
+                <span class="btn-upgrade-cost" id="upgradeBtnCost">65 Mama</span>
               </button>
             </div>
 
@@ -451,7 +516,7 @@
                 <button type="button" class="mastery-branch-btn mastery-branch-btn--A" id="specBtnA">
                   <div class="mastery-branch-top">
                     <strong id="specTitleA">4A</strong>
-                    <span class="mastery-cost" id="specCostA">155</span>
+                    <span class="mastery-cost" id="specCostA">185</span>
                   </div>
                   <p id="specDescA"></p>
                   <small>[E] Tuşu</small>
@@ -459,7 +524,7 @@
                 <button type="button" class="mastery-branch-btn mastery-branch-btn--B" id="specBtnB">
                   <div class="mastery-branch-top">
                     <strong id="specTitleB">4B</strong>
-                    <span class="mastery-cost" id="specCostB">150</span>
+                    <span class="mastery-cost" id="specCostB">180</span>
                   </div>
                   <p id="specDescB"></p>
                   <small>[R] Tuşu</small>
@@ -475,7 +540,7 @@
             <div class="inspector-bottom-bar">
               <button type="button" class="btn-sell btn-sell--wide" id="sellCatBtn">
                 <span>Geri Çağır (S)</span>
-                <strong id="sellBtnValue">+32 Mama</strong>
+                <strong id="sellBtnValue">+38 Mama</strong>
               </button>
             </div>
           </div>
