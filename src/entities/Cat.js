@@ -26,10 +26,12 @@ export class Cat {
     this.kills = 0;
     this.priority = 'first';
 
-    // Ankara kedisi aurasından alınan anlık bonuslar
+    // Ankara kedisi aurasından alınan anlık bonuslar ve düşman reçine yavaşlatması
     this.auraRateBonus = 0;
     this.auraRangeBonus = 0;
     this.auraDamageBonus = 0;
+    this.webbedTimer = 0;
+    this.webSlowFactor = 0;
 
     this.angle = 0;
     this.cooldown = 0.08;
@@ -79,12 +81,28 @@ export class Cat {
     return this.auraRateBonus > 0.01 || this.auraDamageBonus > 0.01;
   }
 
+  get isWebbed() {
+    return this.webbedTimer > 0.05;
+  }
+
   get effectiveDamage() {
     return Math.round(this.stats.damage * (1 + this.auraDamageBonus));
   }
 
   get effectiveFireRate() {
-    return this.stats.fireRate * (1 + this.auraRateBonus);
+    const webMult = this.webbedTimer > 0 ? Math.max(0.45, 1 - this.webSlowFactor) : 1;
+    return this.stats.fireRate * (1 + this.auraRateBonus) * webMult;
+  }
+
+  applyWebSlow(factor = 0.4, duration = 2.6) {
+    // Ankara kedisi aurası içindeyse reçine ağı tutunamaz
+    if (this.isBuffed || this.typeId === 'ankara') {
+      this.webbedTimer = Math.min(0.35, duration * 0.15);
+      this.webSlowFactor = factor * 0.4;
+      return;
+    }
+    this.webSlowFactor = Math.max(this.webSlowFactor, factor);
+    this.webbedTimer = Math.max(this.webbedTimer, duration);
   }
 
   get sellValue() {
@@ -105,6 +123,10 @@ export class Cat {
     this.auraRateBonus = Math.max(this.auraRateBonus, rateBonus || 0);
     this.auraRangeBonus = Math.max(this.auraRangeBonus, rangeBonus || 0);
     this.auraDamageBonus = Math.max(this.auraDamageBonus, damageBonus || 0);
+    if (this.webbedTimer > 0) {
+      this.webbedTimer = 0;
+      this.webSlowFactor = 0;
+    }
   }
 
   canUpgradeLinear() {
@@ -198,6 +220,11 @@ export class Cat {
 
     if (this.attackTimer > 0) {
       this.attackTimer = Math.max(0, this.attackTimer - dt);
+    }
+
+    if (this.webbedTimer > 0) {
+      this.webbedTimer = Math.max(0, this.webbedTimer - dt);
+      if (this.webbedTimer === 0) this.webSlowFactor = 0;
     }
 
     if (this.cooldown > 0) {

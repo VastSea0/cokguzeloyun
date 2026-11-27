@@ -2,8 +2,8 @@ let nextPestId = 1;
 
 /**
  * Gelişmiş haşere varlığı:
- * Uçma, kamuflaj (sinsi), sıçrama, yarı canda top olup zırhlanma, bölünme,
- * kanama/zehir erimesi, hasar artışı izi ve Boss kükreme hızlandırması içerir.
+ * Uçma, kamuflaj, sıçrama, yarı canda zırh küresi, şifa aurası,
+ * kedi yavaşlatan reçine tükürüğü, bölünme ve kükreme içerir.
  */
 export class Pest {
   constructor(typeConfig, waypoints, hpScale = 1, speedScale = 1, spawnOverride = null) {
@@ -24,9 +24,8 @@ export class Pest {
     this.reward = typeConfig.reward;
     this.lifeDamage = typeConfig.lifeDamage;
 
-    // Özel tür mekanikleri
     this.leaper = Boolean(typeConfig.leaper);
-    this.leapCooldown = 2.0 + Math.random() * 1.4;
+    this.leapCooldown = 1.9 + Math.random() * 1.2;
     this.leapTimer = 0;
 
     this.curlsOnHalfHp = Boolean(typeConfig.curlsOnHalfHp);
@@ -37,13 +36,18 @@ export class Pest {
     this.revealTimer = 0;
     this.proximityRevealed = false;
 
+    this.healsAllies = Boolean(typeConfig.healsAllies);
+    this.healCooldown = 1.4 + Math.random() * 0.6;
+
+    this.websCats = Boolean(typeConfig.websCats);
+    this.webCooldown = 2.2 + Math.random() * 1.0;
+
     this.ralliesAllies = Boolean(typeConfig.ralliesAllies);
     this.rallyCooldown = 3.8;
     this.rallyBoostTimer = 0;
 
     this.spawnOnDeath = typeConfig.spawnOnDeath || null;
 
-    // Rota takibi
     this.waypoints = waypoints;
     if (spawnOverride) {
       this.x = spawnOverride.x;
@@ -66,14 +70,12 @@ export class Pest {
     this.wingPhase = Math.random() * Math.PI * 2;
     this.wobbleSeed = Math.random() * 10;
 
-    // Görsel ve durum zamanlayıcıları
     this.hitFlash = 0;
     this.hitJolt = 0;
     this.slowTimer = 0;
     this.slowFactor = 0;
     this.stunTimer = 0;
 
-    // Kanama (Smokin), Zayıflatma İzi ve Calico Mama Bereketi
     this.bleedDps = 0;
     this.bleedTimer = 0;
     this.bleedAccum = 0;
@@ -106,7 +108,7 @@ export class Pest {
   }
 
   get effectiveArmor() {
-    return this.armor + (this.isCurled ? 18 : 0);
+    return this.armor + (this.isCurled ? 22 : 0);
   }
 
   get currentSpeed() {
@@ -116,10 +118,10 @@ export class Pest {
       mult *= Math.max(0.24, 1 - this.slowFactor);
     }
     if (this.leapTimer > 0) {
-      mult *= 2.05;
+      mult *= 2.1;
     }
     if (this.isCurled) {
-      mult *= 1.18;
+      mult *= 1.22;
     }
     if (this.rallyBoostTimer > 0) {
       mult *= 1.28;
@@ -131,6 +133,16 @@ export class Pest {
     if (this.hasStealth) {
       this.revealTimer = Math.max(this.revealTimer, duration);
     }
+  }
+
+  receiveHeal(rawHeal) {
+    if (this.dead || this.hp >= this.maxHp) return 0;
+    // Hırçın Smokin kanaması iyileşmeyi %70 keser
+    const mult = this.isBleeding ? 0.3 : 1;
+    const actual = Math.max(1, Math.round(rawHeal * mult));
+    const before = this.hp;
+    this.hp = Math.min(this.maxHp, this.hp + actual);
+    return this.hp - before;
   }
 
   applySlow(factor, duration) {
@@ -167,12 +179,12 @@ export class Pest {
   applyCatnipMark(goldBonus, duration) {
     this.catnipBonus = Math.max(this.catnipBonus, goldBonus);
     this.catnipTimer = Math.max(this.catnipTimer, duration);
-    this.reveal(1.2);
+    this.reveal(1.4);
   }
 
   getRewardAmount() {
     const mult = this.catnipTimer > 0 ? 1 + this.catnipBonus : 1;
-    return Math.round(this.reward * mult);
+    return Math.max(1, Math.round(this.reward * mult));
   }
 
   takeDamage(rawDamage, { ignoreArmor = 0, armorShred = 0, isDoT = false } = {}) {
@@ -186,7 +198,7 @@ export class Pest {
     const scaledRaw = rawDamage * vulnMult;
 
     const totalArmor = this.effectiveArmor * (1 - Math.min(1, Math.max(0, ignoreArmor)));
-    const minDamage = isDoT ? 1 : Math.max(2, Math.round(scaledRaw * 0.18));
+    const minDamage = isDoT ? 1 : Math.max(2, Math.round(scaledRaw * 0.16));
     const dealt = Math.max(minDamage, Math.round(scaledRaw - (isDoT ? 0 : totalArmor)));
     const resisted = !isDoT && totalArmor >= 6 && ignoreArmor < 0.5;
 
@@ -198,10 +210,9 @@ export class Pest {
       this.reveal(1.5);
     }
 
-    // Tespih böceği yarı canda bir kez top olup zırhlanır
     if (this.curlsOnHalfHp && !this.hasCurled && this.hp > 0 && this.hp <= this.maxHp * 0.5) {
       this.hasCurled = true;
-      this.curlTimer = 2.2;
+      this.curlTimer = 2.4;
     }
 
     if (this.hp <= 0) {
@@ -237,29 +248,46 @@ export class Pest {
       this.stunTimer = Math.max(0, this.stunTimer - dt);
     }
 
-    // Çekirge ileri sıçrama döngüsü
     if (this.leapTimer > 0) {
       this.leapTimer = Math.max(0, this.leapTimer - dt);
     } else if (this.leaper && !this.isSlowed && this.stunTimer <= 0) {
       this.leapCooldown -= dt;
       if (this.leapCooldown <= 0) {
-        this.leapCooldown = 2.6 + Math.random() * 1.2;
+        this.leapCooldown = 2.4 + Math.random() * 1.1;
         this.leapTimer = 0.3;
       }
     }
 
-    // Dev Geyik Böceği kükreme (rally) yeteneği
+    if (this.healsAllies && this.stunTimer <= 0) {
+      this.healCooldown -= dt;
+      if (this.healCooldown <= 0) {
+        this.healCooldown = 1.65;
+        if (callbacks && callbacks.onHealerPulse) {
+          callbacks.onHealerPulse(this);
+        }
+      }
+    }
+
+    if (this.websCats && this.stunTimer <= 0) {
+      this.webCooldown -= dt;
+      if (this.webCooldown <= 0) {
+        this.webCooldown = 2.9;
+        if (callbacks && callbacks.onSpitWeb) {
+          callbacks.onSpitWeb(this);
+        }
+      }
+    }
+
     if (this.ralliesAllies && this.stunTimer <= 0) {
       this.rallyCooldown -= dt;
       if (this.rallyCooldown <= 0) {
-        this.rallyCooldown = 5.2;
+        this.rallyCooldown = 5.0;
         if (callbacks && callbacks.onBossRally) {
           callbacks.onBossRally(this);
         }
       }
     }
 
-    // Kanama / Zehir sürekli hasarı (0.25 sn adımlarla)
     if (this.bleedTimer > 0) {
       this.bleedTimer = Math.max(0, this.bleedTimer - dt);
       this.bleedAccum += dt;

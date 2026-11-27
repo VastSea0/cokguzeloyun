@@ -184,6 +184,56 @@ export class EffectsManager {
     });
   }
 
+  spawnHealPulse(x, y, radius = 95) {
+    this.rings.push({
+      x,
+      y,
+      startRadius: 10,
+      endRadius: radius,
+      color: '#5cf2a6',
+      lineWidth: 2.5,
+      life: 0.4,
+      maxLife: 0.4,
+    });
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6;
+      this.particles.push(
+        new Particle({
+          x: x + Math.cos(a) * 14,
+          y: y + Math.sin(a) * 14,
+          vx: Math.cos(a) * 20,
+          vy: -28,
+          size: 3.6,
+          endSize: 0.8,
+          color: '#7bf7ba',
+          alpha: 0.9,
+          life: 0.42,
+          drag: 2.0,
+        })
+      );
+    }
+  }
+
+  spawnWebSpit(fromX, fromY, toX, toY) {
+    this.lightnings.push({
+      segments: [[{ x: fromX, y: fromY }, { x: toX, y: toY }]],
+      color: '#d9fff8',
+      glowColor: '#3fd4b8',
+      life: 0.22,
+      maxLife: 0.22,
+    });
+    this.rings.push({
+      x: toX,
+      y: toY,
+      startRadius: 6,
+      endRadius: 28,
+      color: '#52e0c4',
+      lineWidth: 2.6,
+      life: 0.3,
+      maxLife: 0.3,
+    });
+  }
+
   spawnChainLightning(points, isHighVoltage = false) {
     if (points.length < 2) return;
     const segments = [];
