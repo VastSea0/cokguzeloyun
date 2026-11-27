@@ -392,36 +392,63 @@ export function renderEndEmblem(canvas, isVictory) {
   setupHiDPICanvas(canvas, 84, 84, (ctx) => {
     const cx = 42;
     const cy = 42;
-    const bg = ctx.createRadialGradient(cx, cy - 6, 6, cx, cy, 36);
+
     if (isVictory) {
-      bg.addColorStop(0, '#fae09e');
+      // Zafer defne yaprağı çelengi
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(cx, cy + 4);
+        ctx.scale(side, 1);
+        for (let i = 0; i < 4; i++) {
+          const a = -0.35 - i * 0.34;
+          const lx = Math.cos(a) * 35;
+          const ly = Math.sin(a) * 34;
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(a + 1.2);
+          ctx.fillStyle = i % 2 === 0 ? '#f5c449' : '#d99824';
+          ctx.strokeStyle = '#4a2b08';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 6.2, 2.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+    }
+
+    const bg = ctx.createRadialGradient(cx, cy - 6, 6, cx, cy, 34);
+    if (isVictory) {
+      bg.addColorStop(0, '#ffe8a8');
       bg.addColorStop(1, '#c97e1d');
     } else {
       bg.addColorStop(0, '#e8beb6');
-      bg.addColorStop(1, '#a03b2d');
+      bg.addColorStop(1, '#9c3628');
     }
 
     ctx.fillStyle = bg;
     ctx.strokeStyle = '#382010';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 31, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     if (isVictory) {
-      drawPawShape(ctx, cx, cy + 1, 1.85, '#fff9ec');
+      drawPawShape(ctx, cx, cy + 2, 1.72, '#fff9ec');
     } else {
       ctx.fillStyle = '#f8f2e4';
       ctx.beginPath();
-      ctx.ellipse(cx + 4, cy + 11, 17, 5.5, 0.1, 0, Math.PI * 2);
+      ctx.ellipse(cx + 4, cy + 10, 16, 5.2, 0.1, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#3c7a89';
       ctx.strokeStyle = '#24160d';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(cx - 5, cy - 2, 13, 9.5, -0.55, 0, Math.PI * 2);
+      ctx.ellipse(cx - 5, cy - 2, 12.5, 9, -0.55, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }

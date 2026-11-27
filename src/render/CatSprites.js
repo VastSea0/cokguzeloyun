@@ -1,59 +1,99 @@
 /**
- * 8 kedi ırkının saha üstü ve portre prosedürel çizimleri + net seviye yıldız rozetleri.
+ * 8 kedi ırkının saha üstü ve portre prosedürel çizimleri:
+ * Havadan zıplayarak iniş (hop & squash-stretch), saldırı öncesi gerilme/atılma,
+ * ırka özel illüstratif aksesuarlar (papyon, fular, hazır yün yumağı, statik kıvılcım,
+ * dönen destek taç yaprakları) ve okunaklı seviye yıldız rozetleri içerir.
  */
 
 export function drawCatOnField(ctx, cat, isSelected = false) {
   const { config, level, animTime } = cat;
   const pal = config.palette;
 
-  let placeScale = 1;
-  if (cat.placeTimer < cat.placeDuration) {
-    const p = cat.placeTimer / cat.placeDuration;
-    placeScale = 1 + Math.sin(p * Math.PI * 1.5) * 0.22 * (1 - p);
+  // Yerleştirme ve seviye atlamada zıplayarak iniş + squash & stretch
+  let placeScaleX = 1;
+  let placeScaleY = 1;
+  let dropOffsetY = 0;
+  if (cat.placeTimer < cat.placeDuration && cat.placeDuration > 0) {
+    const p = Math.max(0, Math.min(1, cat.placeTimer / cat.placeDuration));
+    if (p < 0.42) {
+      const airT = p / 0.42;
+      dropOffsetY = -18 * (1 - airT * airT);
+      placeScaleX = 0.92;
+      placeScaleY = 1.1;
+    } else if (p < 0.72) {
+      const squashT = Math.sin(((p - 0.42) / 0.3) * Math.PI);
+      placeScaleX = 1 + squashT * 0.2;
+      placeScaleY = 1 - squashT * 0.16;
+    } else {
+      const settleT = (p - 0.72) / 0.28;
+      const bounce = Math.sin(settleT * Math.PI) * 0.06;
+      placeScaleX = 1 - bounce;
+      placeScaleY = 1 + bounce;
+    }
   }
 
   const breath = Math.sin(animTime * 2.7) * 0.028;
 
+  // Saldırı kasılarak atılma (squash & stretch) ve geri tepme
   let lungeOffset = 0;
   let attackSwing = 0;
+  let atkStretchX = 1;
+  let atkSquashY = 1;
   if (cat.attackTimer > 0 && cat.attackDuration > 0) {
-    const a = 1 - cat.attackTimer / cat.attackDuration;
-    if (a < 0.35) {
-      attackSwing = a / 0.35;
-      lungeOffset = attackSwing * (config.attackStyle === 'melee' ? 9 : 4.5);
+    const a = Math.max(0, Math.min(1, 1 - cat.attackTimer / cat.attackDuration));
+    if (a < 0.18) {
+      const windup = a / 0.18;
+      lungeOffset = -windup * 2.5;
+      atkStretchX = 1 - windup * 0.08;
+      atkSquashY = 1 + windup * 0.07;
+    } else if (a < 0.48) {
+      attackSwing = (a - 0.18) / 0.3;
+      lungeOffset = attackSwing * (config.attackStyle === 'melee' ? 10.5 : 5.2);
+      atkStretchX = 1 + attackSwing * 0.12;
+      atkSquashY = 1 - attackSwing * 0.08;
     } else {
-      const settle = (a - 0.35) / 0.65;
+      const settle = (a - 0.48) / 0.52;
       attackSwing = 1 - settle;
       lungeOffset =
-        (1 - settle) * (config.attackStyle === 'melee' ? 9 : 4.5) -
-        Math.sin(settle * Math.PI) * 2.5;
+        (1 - settle) * (config.attackStyle === 'melee' ? 10.5 : 5.2) -
+        Math.sin(settle * Math.PI) * 2.4;
+      atkStretchX = 1 + (1 - settle) * 0.05;
+      atkSquashY = 1 - (1 - settle) * 0.04;
     }
   }
 
   ctx.save();
   ctx.translate(cat.x, cat.y);
 
-  // Ankara kedisi pasif destek aura zemini
+  // Ankara kedisi dönen taç yapraklı destek aurası
   if (cat.typeId === 'ankara' && !cat.isGhost) {
-    const pulse = 24 + Math.sin(animTime * 3) * 2.5;
+    const pulse = 24.5 + Math.sin(animTime * 3) * 2.5;
     ctx.save();
     ctx.beginPath();
     ctx.arc(0, 2, pulse, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 224, 130, 0.22)';
+    ctx.fillStyle = 'rgba(255, 224, 130, 0.24)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 214, 102, 0.65)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(255, 214, 102, 0.7)';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
+
+    for (let i = 0; i < 4; i++) {
+      const ra = animTime * 1.1 + (i * Math.PI) / 2;
+      ctx.fillStyle = 'rgba(255, 238, 168, 0.85)';
+      ctx.beginPath();
+      ctx.arc(Math.cos(ra) * pulse, 2 + Math.sin(ra) * pulse, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
   // Ankara aurasından güç alan dost kedilerde altın parıltı halkası
   if (cat.isBuffed) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 222, 115, 0.78)';
+    ctx.strokeStyle = 'rgba(255, 222, 115, 0.8)';
     ctx.lineWidth = 1.8;
     ctx.setLineDash([4, 4]);
-    ctx.lineDashOffset = -animTime * 14;
+    ctx.lineDashOffset = -animTime * 15;
     ctx.beginPath();
     ctx.arc(0, 2, 29, 0, Math.PI * 2);
     ctx.stroke();
@@ -62,15 +102,16 @@ export function drawCatOnField(ctx, cat, isSelected = false) {
 
   // Seçili kedi taban halkası
   if (isSelected) {
+    const selPulse = 31.5 + Math.sin(animTime * 4.5) * 1.2;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(0, 2, 32, 0, Math.PI * 2);
+    ctx.arc(0, 2, selPulse, 0, Math.PI * 2);
     ctx.strokeStyle = '#fff0c2';
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(0, 2, 29, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(250, 226, 175, 0.22)';
+    ctx.fillStyle = 'rgba(250, 226, 175, 0.24)';
     ctx.fill();
     ctx.restore();
   }
@@ -80,12 +121,12 @@ export function drawCatOnField(ctx, cat, isSelected = false) {
     ctx.save();
     const matRadius = level === 4 ? 28.5 : level === 3 ? 26.5 : 24;
     let fill = 'rgba(92, 138, 88, 0.24)';
-    let stroke = 'rgba(72, 120, 73, 0.62)';
+    let stroke = 'rgba(72, 120, 73, 0.64)';
     if (level === 3) {
       fill = 'rgba(217, 152, 46, 0.28)';
-      stroke = 'rgba(214, 148, 36, 0.8)';
+      stroke = 'rgba(214, 148, 36, 0.82)';
     } else if (level === 4) {
-      fill = cat.specBranch === 'B' ? 'rgba(56, 163, 207, 0.3)' : 'rgba(235, 122, 42, 0.32)';
+      fill = cat.specBranch === 'B' ? 'rgba(56, 163, 207, 0.32)' : 'rgba(235, 122, 42, 0.34)';
       stroke = cat.specBranch === 'B' ? '#63d2ff' : '#ffcf5c';
     }
     ctx.beginPath();
@@ -93,24 +134,34 @@ export function drawCatOnField(ctx, cat, isSelected = false) {
     ctx.fillStyle = fill;
     ctx.fill();
     ctx.strokeStyle = stroke;
-    ctx.lineWidth = level === 4 ? 2.2 : 1.6;
+    ctx.lineWidth = level === 4 ? 2.3 : 1.6;
     ctx.stroke();
     ctx.restore();
   }
 
-  // Yumuşak zemin gölgesi
+  // Yüksekliğe duyarlı yumuşak zemin gölgesi
+  const shadowShrink = Math.max(0.65, 1 + dropOffsetY / 45);
   ctx.save();
-  ctx.fillStyle = 'rgba(36, 22, 11, 0.26)';
+  ctx.fillStyle = 'rgba(36, 22, 11, 0.27)';
   ctx.beginPath();
-  ctx.ellipse(lungeOffset * 0.4, 5, 21.5 * placeScale, 17.5 * placeScale, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    lungeOffset * 0.4,
+    5,
+    21.5 * placeScaleX * shadowShrink,
+    17.5 * placeScaleY * shadowShrink,
+    0,
+    0,
+    Math.PI * 2
+  );
   ctx.fill();
   ctx.restore();
 
-  // Dönüşümlü kedi gövdesi
+  // Dönüşümlü ve esneyen kedi gövdesi
   ctx.save();
+  ctx.translate(0, dropOffsetY);
   ctx.rotate(cat.angle);
   ctx.translate(lungeOffset, 0);
-  ctx.scale(placeScale, placeScale);
+  ctx.scale(placeScaleX * atkStretchX, placeScaleY * atkSquashY);
 
   const bodyWidthMod =
     cat.typeId === 'sarman' || cat.typeId === 'boz'
@@ -122,12 +173,13 @@ export function drawCatOnField(ctx, cat, isSelected = false) {
   drawTail(ctx, cat, pal, animTime);
   drawTorso(ctx, cat, pal, bodyWidthMod, breath);
   drawFrontPaws(ctx, cat, pal, attackSwing);
+  drawBreedSignatureProp(ctx, cat, attackSwing, animTime);
 
   if (level >= 2) {
     drawCollarAndBadge(ctx, cat, pal, bodyWidthMod);
   }
 
-  drawHead(ctx, cat, pal, attackSwing);
+  drawHead(ctx, cat, pal, attackSwing, animTime);
   ctx.restore();
 
   // Reçine ağına yakalanmış kedide yapışkan turkuaz ağ çizgileri
@@ -146,12 +198,52 @@ export function drawCatOnField(ctx, cat, isSelected = false) {
     ctx.restore();
   }
 
-  // Dönmeyen net seviye yıldız rozeti (Sv.2, Sv.3 ve Sv.4 A/B için her zaman okunaklı!)
+  // Dönmeyen net seviye yıldız rozeti
   if (!cat.isGhost && level >= 2) {
     drawLevelStarsBadge(ctx, level, cat.specBranch);
   }
 
   ctx.restore();
+}
+
+function drawBreedSignatureProp(ctx, cat, attackSwing, animTime) {
+  if (cat.typeId === 'siyam' && attackSwing < 0.25) {
+    // Ön patilerin arasında atışa hazır minik yün yumağı
+    ctx.save();
+    ctx.translate(16.5, 3.5);
+    ctx.fillStyle = '#2f7c79';
+    ctx.strokeStyle = '#241409';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  } else if (cat.typeId === 'boz' && cat.level >= 3) {
+    // Boz Duman'ın sırtında titreşen statik mavi kıvılcım
+    const sparkAlpha = 0.45 + Math.sin(animTime * 11) * 0.35;
+    ctx.save();
+    ctx.strokeStyle = `rgba(130, 224, 255, ${sparkAlpha})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-4, -12);
+    ctx.lineTo(0, -16);
+    ctx.lineTo(3, -12.5);
+    ctx.stroke();
+    ctx.restore();
+  } else if (cat.typeId === 'calico' && cat.level >= 2) {
+    // Calico'nun yanında minik nane yaprağı kesesi
+    ctx.save();
+    ctx.translate(-3, 13);
+    ctx.fillStyle = '#4eb866';
+    ctx.strokeStyle = '#1d4d28';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 4.2, 2.5, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function drawLevelStarsBadge(ctx, level, specBranch) {
@@ -178,7 +270,6 @@ function drawLevelStarsBadge(ctx, level, specBranch) {
       drawMiniStar(ctx, startX + i * spacing, 0, 3.3, '#ffd25a');
     }
   } else {
-    // Sv.4 Uzmanlık: 3 yıldız + A/B Uzman harfi
     drawMiniStar(ctx, -11.5, 0, 3.2, specBranch === 'B' ? '#6be0ff' : '#ffd25a');
     drawMiniStar(ctx, -4.2, 0, 3.2, specBranch === 'B' ? '#6be0ff' : '#ffd25a');
     ctx.font = '800 8.5px "Plus Jakarta Sans", sans-serif';
@@ -210,15 +301,15 @@ function drawMiniStar(ctx, cx, cy, r, color) {
 }
 
 function drawTail(ctx, cat, pal, animTime) {
-  const wagSpeed = cat.attackTimer > 0 ? 9.5 : 3.2;
-  const wagAmp = cat.attackTimer > 0 ? 11 : 7.5;
+  const wagSpeed = cat.attackTimer > 0 ? 10 : 3.3;
+  const wagAmp = cat.attackTimer > 0 ? 11.5 : 7.8;
   const wag1 = Math.sin(animTime * wagSpeed) * wagAmp;
   const wag2 = Math.cos(animTime * wagSpeed * 0.85 - 0.8) * (wagAmp * 1.25);
 
   const tailLen = cat.typeId === 'siyam' ? 28 : 24;
   const tailThick =
     cat.typeId === 'ankara' || cat.typeId === 'van' || cat.typeId === 'boz'
-      ? 7.5
+      ? 7.6
       : cat.typeId === 'siyam'
       ? 4.4
       : 5.8;
@@ -294,7 +385,6 @@ function drawTorso(ctx, cat, pal, widthMod, breath) {
       ctx.stroke();
     }
   } else if (cat.typeId === 'smokin') {
-    // Beyaz smokin göğüs önlüğü
     ctx.fillStyle = pal.bib;
     ctx.beginPath();
     ctx.ellipse(11, 0, 8.5, 7.5, 0, 0, Math.PI * 2);
@@ -305,7 +395,6 @@ function drawTorso(ctx, cat, pal, widthMod, breath) {
     ctx.ellipse(-11, -3, 6.5, 5, 0.3, 0, Math.PI * 2);
     ctx.fill();
   } else if (cat.typeId === 'calico') {
-    // Üç renkli alacalı yamalar
     ctx.fillStyle = pal.patchOrange;
     ctx.beginPath();
     ctx.ellipse(-4, -7.5, 8.5, 6.2, 0.2, 0, Math.PI * 2);
@@ -316,15 +405,13 @@ function drawTorso(ctx, cat, pal, widthMod, breath) {
     ctx.ellipse(-7, 6.5, 7.8, 5.8, -0.25, 0, Math.PI * 2);
     ctx.fill();
   } else if (cat.typeId === 'ankara') {
-    // İpeksi boyun yelesi çizgileri
-    ctx.strokeStyle = 'rgba(210, 206, 195, 0.7)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(210, 206, 195, 0.72)';
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.arc(5, 0, 10.5, -1.1, 1.1);
     ctx.stroke();
   } else if (cat.typeId === 'boz') {
-    // Gümüş sırt parıltısı
-    ctx.fillStyle = 'rgba(200, 218, 240, 0.22)';
+    ctx.fillStyle = 'rgba(200, 218, 240, 0.24)';
     ctx.beginPath();
     ctx.ellipse(-2, -3, 10, 6, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -356,18 +443,18 @@ function drawFrontPaws(ctx, cat, pal, attackSwing) {
   if (attackSwing > 0.02) {
     if (style === 'melee') {
       if (cat.level >= 3 || cat.swipeSide > 0) {
-        rightReach = attackSwing * 13;
-        rightSpread = 8.5 - attackSwing * 4;
+        rightReach = attackSwing * 14;
+        rightSpread = 8.5 - attackSwing * 4.5;
       }
       if (cat.level >= 3 || cat.swipeSide < 0) {
-        leftReach = attackSwing * 13;
-        leftSpread = -8.5 + attackSwing * 4;
+        leftReach = attackSwing * 14;
+        leftSpread = -8.5 + attackSwing * 4.5;
       }
     } else if (style === 'mortar' || style === 'support' || style === 'chain') {
-      leftReach = attackSwing * 8.5;
-      rightReach = attackSwing * 8.5;
+      leftReach = attackSwing * 9;
+      rightReach = attackSwing * 9;
     } else {
-      rightReach = attackSwing * 8;
+      rightReach = attackSwing * 8.5;
     }
   }
 
@@ -381,12 +468,12 @@ function drawSinglePaw(ctx, x, y, fill, showClaws) {
 
   if (showClaws) {
     ctx.strokeStyle = '#fff9ec';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.6;
     ctx.lineCap = 'round';
     for (const dy of [-3, 0, 3]) {
       ctx.beginPath();
       ctx.moveTo(4, dy);
-      ctx.lineTo(8.5, dy * 1.15);
+      ctx.lineTo(9, dy * 1.18);
       ctx.stroke();
     }
   }
@@ -404,14 +491,13 @@ function drawSinglePaw(ctx, x, y, fill, showClaws) {
 function drawCollarAndBadge(ctx, cat, pal, widthMod) {
   ctx.save();
   const neckY = 11.8 * widthMod;
-  const capeColor =
-    cat.level === 4 && cat.specBranch === 'B' ? '#2c88b8' : pal.collar;
+  const capeColor = cat.level === 4 && cat.specBranch === 'B' ? '#2c88b8' : pal.collar;
 
   if (cat.level >= 3) {
     ctx.fillStyle = capeColor;
     ctx.beginPath();
     ctx.moveTo(4, -neckY * 0.75);
-    ctx.lineTo(cat.level === 4 ? -9 : -6, 0);
+    ctx.lineTo(cat.level === 4 ? -10 : -6.5, 0);
     ctx.lineTo(4, neckY * 0.75);
     ctx.closePath();
     ctx.fill();
@@ -427,6 +513,24 @@ function drawCollarAndBadge(ctx, cat, pal, widthMod) {
   ctx.arc(3, 0, neckY * 0.86, -Math.PI * 0.42, Math.PI * 0.42);
   ctx.stroke();
 
+  if (cat.typeId === 'smokin') {
+    // Smokin kedisine şık papyon detayı
+    ctx.fillStyle = '#c93b2b';
+    ctx.strokeStyle = '#2b130b';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(13.5, 0);
+    ctx.lineTo(11, -4);
+    ctx.lineTo(15.5, -3.2);
+    ctx.closePath();
+    ctx.moveTo(13.5, 0);
+    ctx.lineTo(11, 4);
+    ctx.lineTo(15.5, 3.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
   ctx.beginPath();
   ctx.arc(13.5, 0, cat.level >= 3 ? 3.3 : 2.6, 0, Math.PI * 2);
   ctx.fillStyle = '#f5c84c';
@@ -440,7 +544,7 @@ function drawCollarAndBadge(ctx, cat, pal, widthMod) {
 
 function drawHead(ctx, cat, pal, attackSwing) {
   ctx.save();
-  ctx.translate(8.5 + attackSwing * 2, 0);
+  ctx.translate(8.5 + attackSwing * 2.2, 0);
 
   const headRx = cat.typeId === 'siyam' ? 11.2 : 11.8;
   const headRy =
@@ -450,7 +554,7 @@ function drawHead(ctx, cat, pal, attackSwing) {
       ? 11.0
       : 12.4;
 
-  const twitch = Math.sin(cat.earTwitchProgress * Math.PI) * 0.26;
+  const twitch = Math.sin(cat.earTwitchProgress * Math.PI) * 0.28;
   const leftEarRot = cat.earTwitchSide < 0 ? -twitch : 0;
   const rightEarRot = cat.earTwitchSide > 0 ? twitch : 0;
 
@@ -529,20 +633,19 @@ function drawHead(ctx, cat, pal, attackSwing) {
       ? pal.patchDark
       : pal.coat;
 
-  drawEar(ctx, -1, -headRy * 0.74, -1, leftEarColor, leftEarRot - attackSwing * 0.16);
-  drawEar(ctx, -1, headRy * 0.74, 1, rightEarColor, rightEarRot + attackSwing * 0.16);
+  drawEar(ctx, -1, -headRy * 0.74, -1, leftEarColor, leftEarRot - attackSwing * 0.18);
+  drawEar(ctx, -1, headRy * 0.74, 1, rightEarColor, rightEarRot + attackSwing * 0.18);
 
-  // Sv.4 Uzmanlık tacı/arması (alın üstünde)
   if (cat.level === 4) {
-    drawMiniStar(ctx, 0.5, 0, 3.6, cat.specBranch === 'B' ? '#63d2ff' : '#ffd25a');
+    drawMiniStar(ctx, 0.5, 0, 3.8, cat.specBranch === 'B' ? '#63d2ff' : '#ffd25a');
   }
 
   const leftEyeColor = cat.typeId === 'van' ? pal.eyeLeft : pal.eyes;
   const rightEyeColor = cat.typeId === 'van' ? pal.eyeRight : pal.eyes;
   const isBlinking = cat.blinkTimer > 0;
 
-  drawFelineEye(ctx, 4.8, -4.6, leftEyeColor, isBlinking, attackSwing > 0.2);
-  drawFelineEye(ctx, 4.8, 4.6, rightEyeColor, isBlinking, attackSwing > 0.2);
+  drawFelineEye(ctx, 4.8, -4.6, leftEyeColor, isBlinking, attackSwing > 0.18);
+  drawFelineEye(ctx, 4.8, 4.6, rightEyeColor, isBlinking, attackSwing > 0.18);
 
   ctx.fillStyle = pal.nose;
   ctx.beginPath();
@@ -552,15 +655,16 @@ function drawHead(ctx, cat, pal, attackSwing) {
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(255, 250, 240, 0.82)';
+  const whiskerSpread = attackSwing * 1.4;
+  ctx.strokeStyle = 'rgba(255, 250, 240, 0.85)';
   ctx.lineWidth = 0.95;
   ctx.lineCap = 'round';
   for (const side of [-1, 1]) {
     ctx.beginPath();
     ctx.moveTo(headRx - 3, side * 4.5);
-    ctx.lineTo(headRx + 1.5, side * 11.5);
+    ctx.lineTo(headRx + 1.8 + whiskerSpread, side * (11.5 + whiskerSpread * 0.6));
     ctx.moveTo(headRx - 4, side * 5.2);
-    ctx.lineTo(headRx - 1, side * 12.8);
+    ctx.lineTo(headRx - 0.8 + whiskerSpread, side * (12.8 + whiskerSpread * 0.6));
     ctx.stroke();
   }
 
@@ -618,12 +722,12 @@ function drawFelineEye(ctx, x, y, irisColor, isBlinking, focused) {
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.ellipse(0.3, 0, focused ? 1.55 : 1.05, 2.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(0.3, 0, focused ? 0.85 : 1.18, 2.25, 0, 0, Math.PI * 2);
   ctx.fillStyle = '#1d120a';
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(-0.7, -0.9, 0.85, 0, Math.PI * 2);
+  ctx.arc(-0.7, -0.9, 0.88, 0, Math.PI * 2);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
 
@@ -656,6 +760,13 @@ export function drawCatPortrait(ctx, typeConfig, level = 1, cssW = 46, cssH = 46
   bg.addColorStop(1, '#e6d2b0');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, cssW, cssH);
+
+  // Portre arka planında ince dairesel çerçeve süsü
+  ctx.strokeStyle = 'rgba(138, 102, 62, 0.24)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 2 * s, 23 * s, 0, Math.PI * 2);
+  ctx.stroke();
 
   ctx.translate(cx, cy);
   ctx.scale(s, s);
@@ -800,44 +911,44 @@ export function drawCatPortrait(ctx, typeConfig, level = 1, cssW = 46, cssH = 46
   ctx.lineWidth = 1.3;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(0, 4.2);
-  ctx.quadraticCurveTo(-2.5, 7.2, -5, 5.6);
-  ctx.moveTo(0, 4.2);
-  ctx.quadraticCurveTo(2.5, 7.2, 5, 5.6);
+  ctx.arc(-2.6, 5.2, 2.6, -Math.PI * 0.1, Math.PI * 0.85);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(2.6, 5.2, 2.6, Math.PI * 0.15, Math.PI * 1.1);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(255, 250, 242, 0.85)';
+  ctx.strokeStyle = 'rgba(255, 250, 240, 0.78)';
   ctx.lineWidth = 1;
   for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(side * 8, 2.5);
-    ctx.lineTo(side * 19, 0.5);
-    ctx.moveTo(side * 8, 5);
-    ctx.lineTo(side * 18.5, 5.5);
+    ctx.moveTo(side * 8, 3);
+    ctx.lineTo(side * 19, 1.5);
+    ctx.moveTo(side * 8, 5.5);
+    ctx.lineTo(side * 18.5, 6.5);
     ctx.stroke();
   }
 
   ctx.restore();
 }
 
-function drawPortraitEye(ctx, x, y, color) {
+function drawPortraitEye(ctx, x, y, irisColor) {
   ctx.save();
   ctx.translate(x, y);
   ctx.beginPath();
   ctx.ellipse(0, 0, 3.6, 3.9, 0, 0, Math.PI * 2);
-  ctx.fillStyle = color;
+  ctx.fillStyle = irisColor;
   ctx.fill();
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = '#241409';
+  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = '#26150a';
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.ellipse(0, 0.2, 1.5, 2.8, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#1a0e06';
+  ctx.ellipse(0, 0.2, 1.8, 2.7, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#1c1008';
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(-1.1, -1.2, 1.1, 0, Math.PI * 2);
+  ctx.arc(-1.1, -1.2, 1.15, 0, Math.PI * 2);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
   ctx.restore();
