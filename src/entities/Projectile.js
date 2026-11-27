@@ -1,8 +1,10 @@
 /**
- * Kedilerin fırlattığı mermiler:
- * - 'yarn': Siyam kedisinin yün yumağı (takip + ip izi + yavaşlatma)
- * - 'mortar': Sarman kedisinin kavisli kozalak atışı (gölge + alan patlaması + zırh kırma)
- * - 'pierce': Van kedisinin doğrusal zırh delici tüy-oku (birden çok hedefi deler)
+ * Kedilerin fırlattığı mermi türleri:
+ * - 'yarn': Siyam yün yumağı
+ * - 'thorn': Smokin gül dikeni (kanama + zayıflatma)
+ * - 'mortar': Sarman kozalak havanı (ve Sv.4B salkım şarapneli)
+ * - 'pierce': Van tüy-mızrağı (doğrusal delici)
+ * - 'trapPouch': Calico kedi nanesi kesesi (patikada kalıcı bulut açar)
  */
 export class Projectile {
   constructor({
@@ -19,10 +21,21 @@ export class Projectile {
     splashRadius = 0,
     slowFactor = 0,
     slowDuration = 0,
+    bleedDps = 0,
+    bleedDuration = 0,
+    exposeBonus = 0,
     armorShred = 0,
     stunDuration = 0,
+    clusterCount = 0,
+    isClusterChild = false,
     pierceCount = 1,
     armorIgnore = 0,
+    bossAirBonus = 0,
+    trapRadius = 56,
+    trapDuration = 4.0,
+    trapSlow = 0.25,
+    trapGoldBonus = 0.35,
+    trapArmorMelt = 0,
     color = '#2f7c79',
   }) {
     this.kind = kind;
@@ -45,17 +58,30 @@ export class Projectile {
     this.splashRadius = splashRadius;
     this.slowFactor = slowFactor;
     this.slowDuration = slowDuration;
+    this.bleedDps = bleedDps;
+    this.bleedDuration = bleedDuration;
+    this.exposeBonus = exposeBonus;
     this.armorShred = armorShred;
     this.stunDuration = stunDuration;
+    this.clusterCount = clusterCount;
+    this.isClusterChild = isClusterChild;
+
     this.pierceRemaining = pierceCount;
     this.armorIgnore = armorIgnore;
-    this.color = color;
+    this.bossAirBonus = bossAirBonus;
 
+    this.trapRadius = trapRadius;
+    this.trapDuration = trapDuration;
+    this.trapSlow = trapSlow;
+    this.trapGoldBonus = trapGoldBonus;
+    this.trapArmorMelt = trapArmorMelt;
+
+    this.color = color;
     this.angle = Math.atan2(this.targetY - y, this.targetX - x);
     this.spinAngle = Math.random() * Math.PI * 2;
     this.trail = [];
     this.hitSet = new Set();
-    this.maxDistance = 420;
+    this.maxDistance = 470;
     this.traveled = 0;
     this.dead = false;
   }
@@ -63,23 +89,33 @@ export class Projectile {
   update(dt, context) {
     if (this.dead) return;
 
-    if (this.kind === 'yarn') {
-      this.updateYarn(dt, context);
-    } else if (this.kind === 'mortar') {
-      this.updateMortar(dt, context);
-    } else if (this.kind === 'pierce') {
-      this.updatePierce(dt, context);
+    switch (this.kind) {
+      case 'yarn':
+      case 'thorn':
+        this.updateHoming(dt, context);
+        break;
+      case 'mortar':
+      case 'trapPouch':
+        this.updateParabolic(dt, context);
+        break;
+      case 'pierce':
+        this.updatePierce(dt, context);
+        break;
+      default:
+        this.dead = true;
+        break;
     }
   }
 
-  updateYarn(dt, context) {
+  updateHoming(dt, context) {
     if (this.target && !this.target.dead && !this.target.reachedGoal) {
       this.targetX = this.target.x;
       this.targetY = this.target.y;
     }
 
     this.trail.push({ x: this.x, y: this.y });
-    if (this.trail.length > 8) this.trail.shift();
+    const maxTrail = this.kind === 'yarn' ? 8 : 5;
+    if (this.trail.length > maxTrail) this.trail.shift();
 
     const dx = this.targetX - this.x;
     const dy = this.targetY - this.y;
@@ -90,7 +126,11 @@ export class Projectile {
     if (dist <= Math.max(14, step)) {
       this.x = this.targetX;
       this.y = this.targetY;
-      context.resolveYarnImpact(this);
+      if (this.kind === 'yarn') {
+        context.resolveYarnImpact(this);
+      } else {
+        context.resolveThornImpact(this);
+      }
       this.dead = true;
       return;
     }
@@ -100,18 +140,22 @@ export class Projectile {
     this.y += (dy / dist) * step;
   }
 
-  updateMortar(dt, context) {
+  updateParabolic(dt, context) {
     this.elapsed += dt;
     this.spinAngle += dt * 9;
 
     const t = Math.min(1, this.elapsed / this.flightTime);
     this.x = this.startX + (this.targetX - this.startX) * t;
     this.y = this.startY + (this.targetY - this.startY) * t;
-    // Parabolik yükseklik (gölge ile mermi arasındaki fark için)
-    this.arcHeight = 4 * 62 * t * (1 - t);
+    const peak = this.isClusterChild ? 34 : 58;
+    this.arcHeight = 4 * peak * t * (1 - t);
 
     if (t >= 1) {
-      context.resolveMortarImpact(this);
+      if (this.kind === 'mortar') {
+        context.resolveMortarImpact(this);
+      } else {
+        context.resolveTrapLand(this);
+      }
       this.dead = true;
     }
   }
@@ -126,7 +170,7 @@ export class Projectile {
     this.traveled += step;
 
     for (const pest of context.pests) {
-      if (pest.dead || pest.reachedGoal || this.hitSet.has(pest.id)) continue;
+      if (pest.dead || pest.reachedGoal || pest.isStealthed || this.hitSet.has(pest.id)) continue;
       const dist = Math.hypot(pest.x - this.x, pest.y - this.y);
       if (dist <= pest.radius + 10) {
         this.hitSet.add(pest.id);

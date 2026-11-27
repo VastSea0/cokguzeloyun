@@ -6,8 +6,9 @@ let nextCatId = 1;
 const YARN_COLORS = ['#2f7c79', '#c95349', '#d48a29', '#6e589c'];
 
 /**
- * Izgara karesine yerleştirilmiş savunmacı kedi varlığı.
- * Bekleme animasyonu (nefes, kuyruk, kulak seğirmesi, göz kırpma), hedefleme, saldırı ve yükseltme içerir.
+ * Savunmacı kedi varlığı:
+ * Sv.1 -> Sv.3 doğrusal gelişim ve Sv.4'te A / B uzmanlık dalı seçimi,
+ * Ankara dost aura güçlendirmeleri ve 8 farklı saldırı arketipi içerir.
  */
 export class Cat {
   constructor(typeConfig, col, row, x, y) {
@@ -19,27 +20,30 @@ export class Cat {
     this.x = x;
     this.y = y;
 
-    this.levelIndex = 0;
+    this.levelIndex = 0; // 0..2 (Sv.1..Sv.3)
+    this.specObj = null; // Sv.4 uzmanlığı seçildiğinde dolar
     this.totalSpent = typeConfig.cost;
     this.kills = 0;
-    this.priority = 'first'; // 'first' | 'strong' | 'fast' | 'close'
+    this.priority = 'first';
+
+    // Ankara kedisi aurasından alınan anlık bonuslar
+    this.auraRateBonus = 0;
+    this.auraRangeBonus = 0;
+    this.auraDamageBonus = 0;
 
     this.angle = 0;
     this.cooldown = 0.08;
 
-    // Prosedürel canlılık durumları
+    // Canlılık animasyonları
     this.animTime = Math.random() * 10;
     this.earTwitchCooldown = 1.8 + Math.random() * 3.2;
     this.earTwitchProgress = 0;
     this.earTwitchSide = 1;
-
     this.blinkCooldown = 2.4 + Math.random() * 3.5;
     this.blinkTimer = 0;
 
-    // Yerleştirme yaylanması ve saldırı hamlesi
     this.placeTimer = 0;
     this.placeDuration = 0.36;
-
     this.attackTimer = 0;
     this.attackDuration = 0.24;
     this.swipeSide = 1;
@@ -47,15 +51,40 @@ export class Cat {
   }
 
   get level() {
-    return this.levelIndex + 1;
+    return this.specObj ? 4 : this.levelIndex + 1;
+  }
+
+  get specBranch() {
+    return this.specObj ? this.specObj.branch : null;
   }
 
   get stats() {
-    return this.config.levels[this.levelIndex];
+    return this.specObj || this.config.levels[this.levelIndex];
   }
 
-  get nextStats() {
+  get nextLinearStats() {
+    if (this.specObj) return null;
     return this.config.levels[this.levelIndex + 1] || null;
+  }
+
+  get isReadyForSpecialization() {
+    return !this.specObj && this.levelIndex === this.config.levels.length - 1;
+  }
+
+  get isMaxLevel() {
+    return Boolean(this.specObj);
+  }
+
+  get isBuffed() {
+    return this.auraRateBonus > 0.01 || this.auraDamageBonus > 0.01;
+  }
+
+  get effectiveDamage() {
+    return Math.round(this.stats.damage * (1 + this.auraDamageBonus));
+  }
+
+  get effectiveFireRate() {
+    return this.stats.fireRate * (1 + this.auraRateBonus);
   }
 
   get sellValue() {
@@ -63,59 +92,82 @@ export class Cat {
   }
 
   getRangePx(tileSize) {
-    return this.stats.range * tileSize;
+    return this.stats.range * (1 + this.auraRangeBonus) * tileSize;
   }
 
-  canUpgrade() {
-    return this.levelIndex < this.config.levels.length - 1;
+  resetAuraBuffs() {
+    this.auraRateBonus = 0;
+    this.auraRangeBonus = 0;
+    this.auraDamageBonus = 0;
   }
 
-  upgrade() {
-    if (!this.canUpgrade()) return false;
-    const next = this.nextStats;
+  applyAuraBuff(rateBonus, rangeBonus, damageBonus) {
+    this.auraRateBonus = Math.max(this.auraRateBonus, rateBonus || 0);
+    this.auraRangeBonus = Math.max(this.auraRangeBonus, rangeBonus || 0);
+    this.auraDamageBonus = Math.max(this.auraDamageBonus, damageBonus || 0);
+  }
+
+  canUpgradeLinear() {
+    return !this.specObj && this.levelIndex < this.config.levels.length - 1;
+  }
+
+  upgradeLinear() {
+    if (!this.canUpgradeLinear()) return false;
+    const next = this.nextLinearStats;
     this.levelIndex++;
     this.totalSpent += next.upgradeCost;
     this.placeTimer = 0;
     return true;
   }
 
-  selectTarget(pests, tileSize) {
+  chooseSpecialization(branchKey) {
+    if (!this.isReadyForSpecialization) return false;
+    const found = this.config.specializations.find((s) => s.branch === branchKey);
+    if (!found) return false;
+    this.specObj = found;
+    this.totalSpent += found.upgradeCost;
+    this.placeTimer = 0;
+    return true;
+  }
+
+  canTargetPest(pest, distSq) {
+    if (pest.dead || pest.reachedGoal) return false;
+    if (pest.flying && !this.config.canHitFlying) return false;
+    // Kamuflajlı örümcekler ancak 115px yakına girdiğinde veya açığa çıktığında hedeflenir
+    if (pest.isStealthed && distSq > 115 * 115) return false;
+    return true;
+  }
+
+  scorePest(pest, distSq) {
+    switch (this.priority) {
+      case 'strong':
+        return pest.hp * 10 + pest.effectiveArmor * 85 + (pest.isBoss ? 5000 : 0);
+      case 'fast':
+        return pest.currentSpeed * 12 + pest.pathProgress * 0.1;
+      case 'close':
+        return -distSq;
+      case 'first':
+      default:
+        return pest.pathProgress;
+    }
+  }
+
+  selectTargets(pests, tileSize, maxCount = 1) {
     const rangePx = this.getRangePx(tileSize);
     const rangeSq = rangePx * rangePx;
-    let best = null;
-    let bestScore = -Infinity;
+    const candidates = [];
 
     for (const pest of pests) {
-      if (pest.dead || pest.reachedGoal) continue;
       const dx = pest.x - this.x;
       const dy = pest.y - this.y;
       const distSq = dx * dx + dy * dy;
       if (distSq > rangeSq) continue;
-
-      let score = 0;
-      switch (this.priority) {
-        case 'strong':
-          score = pest.hp * 10 + pest.armor * 80 + pest.pathProgress * 0.05;
-          break;
-        case 'fast':
-          score = pest.currentSpeed * 12 + pest.pathProgress * 0.1;
-          break;
-        case 'close':
-          score = -distSq;
-          break;
-        case 'first':
-        default:
-          score = pest.pathProgress;
-          break;
-      }
-
-      if (score > bestScore) {
-        bestScore = score;
-        best = pest;
-      }
+      if (!this.canTargetPest(pest, distSq)) continue;
+      candidates.push({ pest, score: this.scorePest(pest, distSq) });
     }
 
-    return best;
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates.slice(0, maxCount).map((c) => c.pest);
   }
 
   update(dt, context) {
@@ -125,7 +177,6 @@ export class Cat {
       this.placeTimer = Math.min(this.placeDuration, this.placeTimer + dt);
     }
 
-    // Kulak seğirmesi
     this.earTwitchCooldown -= dt;
     if (this.earTwitchCooldown <= 0) {
       this.earTwitchCooldown = 2.5 + Math.random() * 4.2;
@@ -136,7 +187,6 @@ export class Cat {
       this.earTwitchProgress = Math.max(0, this.earTwitchProgress - dt * 5.5);
     }
 
-    // Göz kırpma
     this.blinkCooldown -= dt;
     if (this.blinkCooldown <= 0) {
       this.blinkCooldown = 2.8 + Math.random() * 4.4;
@@ -154,23 +204,84 @@ export class Cat {
       this.cooldown -= dt;
     }
 
-    const target = this.selectTarget(context.pests, context.tileSize);
-    if (target) {
-      const desiredAngle = Math.atan2(target.y - this.y, target.x - this.x);
+    // Calico tuzakçı patikada haşere olmasa bile dalga aktifken menzilindeki patikaya tuzak atabilir
+    if (this.config.attackStyle === 'trap') {
+      this.updateTrapLayer(dt, context);
+      return;
+    }
+
+    const wantedCount = this.stats.multiShot || 1;
+    const targets = this.selectTargets(context.pests, context.tileSize, wantedCount);
+
+    if (targets.length > 0) {
+      const mainTarget = targets[0];
+      const desiredAngle = Math.atan2(mainTarget.y - this.y, mainTarget.x - this.x);
       this.angle = smoothAngle(this.angle, desiredAngle, Math.min(1, dt * 13));
 
       if (this.cooldown <= 0) {
-        this.performAttack(target, context);
-        this.cooldown = 1 / this.stats.fireRate;
+        this.performAttack(targets, context);
+        this.cooldown = 1 / this.effectiveFireRate;
       }
     }
   }
 
-  performAttack(target, context) {
+  updateTrapLayer(dt, context) {
+    const targets = this.selectTargets(context.pests, context.tileSize, 1);
+    let aimPoint = null;
+
+    if (targets.length > 0) {
+      aimPoint = { x: targets[0].x, y: targets[0].y };
+    } else if (context.waveActive && context.pathPoints.length > 0) {
+      const rangePx = this.getRangePx(context.tileSize);
+      const inRangePts = context.pathPoints.filter(
+        (pt) => Math.hypot(pt.x - this.x, pt.y - this.y) <= rangePx
+      );
+      if (inRangePts.length > 0) {
+        aimPoint = inRangePts[this.shotCounter % inRangePts.length];
+      }
+    }
+
+    if (!aimPoint) return;
+
+    const desiredAngle = Math.atan2(aimPoint.y - this.y, aimPoint.x - this.x);
+    this.angle = smoothAngle(this.angle, desiredAngle, Math.min(1, dt * 10));
+
+    if (this.cooldown <= 0) {
+      this.shotCounter++;
+      this.attackDuration = 0.26;
+      this.attackTimer = 0.26;
+      context.sound.playAttack(this.typeId);
+
+      const st = this.stats;
+      context.spawnProjectile(
+        new Projectile({
+          kind: 'trapPouch',
+          ownerCat: this,
+          x: this.x + Math.cos(this.angle) * 18,
+          y: this.y + Math.sin(this.angle) * 18,
+          targetX: aimPoint.x,
+          targetY: aimPoint.y,
+          flightTime: 0.36,
+          damage: this.effectiveDamage,
+          trapRadius: st.trapRadius,
+          trapDuration: st.trapDuration,
+          trapSlow: st.trapSlow,
+          trapGoldBonus: st.goldBonus,
+          trapArmorMelt: st.trapArmorMelt || 0,
+        })
+      );
+      this.cooldown = 1 / this.effectiveFireRate;
+    }
+  }
+
+  performAttack(targets, context) {
     const stats = this.stats;
+    const dmg = this.effectiveDamage;
+    const primary = targets[0];
+
     this.shotCounter++;
     this.swipeSide *= -1;
-    this.attackDuration = Math.min(0.28, 0.55 / stats.fireRate);
+    this.attackDuration = Math.min(0.28, 0.55 / this.effectiveFireRate);
     this.attackTimer = this.attackDuration;
 
     context.sound.playAttack(this.typeId);
@@ -179,70 +290,104 @@ export class Cat {
     const mx = this.x + Math.cos(this.angle) * muzzleDist;
     const my = this.y + Math.sin(this.angle) * muzzleDist;
 
-    if (this.config.attackStyle === 'melee') {
-      context.resolveMeleeSlash(this, target);
-      return;
-    }
+    switch (this.config.attackStyle) {
+      case 'melee':
+        context.resolveMeleeSlash(this, primary, dmg);
+        break;
 
-    if (this.config.attackStyle === 'yarn') {
-      const yarnColor = YARN_COLORS[this.shotCounter % YARN_COLORS.length];
-      context.spawnProjectile(
-        new Projectile({
-          kind: 'yarn',
-          ownerCat: this,
-          x: mx,
-          y: my,
-          target,
-          speed: stats.projectileSpeed,
-          damage: stats.damage,
-          slowFactor: stats.slowFactor,
-          slowDuration: stats.slowDuration,
-          splashRadius: stats.splashRadius,
-          color: yarnColor,
-        })
-      );
-      return;
-    }
+      case 'yarn':
+        for (const t of targets) {
+          const yarnColor = YARN_COLORS[(this.shotCounter + t.id) % YARN_COLORS.length];
+          context.spawnProjectile(
+            new Projectile({
+              kind: 'yarn',
+              ownerCat: this,
+              x: mx,
+              y: my,
+              target: t,
+              speed: stats.projectileSpeed,
+              damage: dmg,
+              slowFactor: stats.slowFactor,
+              slowDuration: stats.slowDuration,
+              stunDuration: stats.stunDuration || 0,
+              splashRadius: stats.splashRadius,
+              color: yarnColor,
+            })
+          );
+        }
+        break;
 
-    if (this.config.attackStyle === 'mortar') {
-      // Hareketli haşereye hafif önleme (lead) hesabı
-      const leadSeconds = stats.flightTime * 0.42;
-      const leadX = target.x + Math.cos(target.angle) * target.currentSpeed * leadSeconds;
-      const leadY = target.y + Math.sin(target.angle) * target.currentSpeed * leadSeconds;
+      case 'thorn':
+        for (const t of targets) {
+          context.spawnProjectile(
+            new Projectile({
+              kind: 'thorn',
+              ownerCat: this,
+              x: mx,
+              y: my,
+              target: t,
+              speed: stats.projectileSpeed,
+              damage: dmg,
+              bleedDps: Math.round(stats.bleedDps * (1 + this.auraDamageBonus)),
+              bleedDuration: stats.bleedDuration,
+              exposeBonus: stats.exposeBonus,
+              color: '#3e8c47',
+            })
+          );
+        }
+        break;
 
-      context.spawnProjectile(
-        new Projectile({
-          kind: 'mortar',
-          ownerCat: this,
-          x: mx,
-          y: my,
-          targetX: leadX,
-          targetY: leadY,
-          damage: stats.damage,
-          flightTime: stats.flightTime,
-          splashRadius: stats.splashRadius,
-          armorShred: stats.armorShred,
-          stunDuration: stats.stunDuration,
-        })
-      );
-      return;
-    }
+      case 'mortar': {
+        const leadSeconds = stats.flightTime * 0.42;
+        const leadX = primary.x + Math.cos(primary.angle) * primary.currentSpeed * leadSeconds;
+        const leadY = primary.y + Math.sin(primary.angle) * primary.currentSpeed * leadSeconds;
+        context.spawnProjectile(
+          new Projectile({
+            kind: 'mortar',
+            ownerCat: this,
+            x: mx,
+            y: my,
+            targetX: leadX,
+            targetY: leadY,
+            damage: dmg,
+            flightTime: stats.flightTime,
+            splashRadius: stats.splashRadius,
+            armorShred: stats.armorShred,
+            stunDuration: stats.stunDuration,
+            clusterCount: stats.clusterCount || 0,
+          })
+        );
+        break;
+      }
 
-    if (this.config.attackStyle === 'pierce') {
-      context.spawnProjectile(
-        new Projectile({
-          kind: 'pierce',
-          ownerCat: this,
-          x: mx,
-          y: my,
-          targetX: target.x,
-          targetY: target.y,
-          speed: stats.projectileSpeed,
-          damage: stats.damage,
-          pierceCount: stats.pierceCount,
-          armorIgnore: stats.armorIgnore,
-        })
-      );
+      case 'support':
+        context.resolveSupportPulse(this, dmg);
+        break;
+
+      case 'pierce':
+        context.spawnProjectile(
+          new Projectile({
+            kind: 'pierce',
+            ownerCat: this,
+            x: mx,
+            y: my,
+            targetX: primary.x,
+            targetY: primary.y,
+            speed: stats.projectileSpeed,
+            damage: dmg,
+            pierceCount: stats.pierceCount,
+            armorIgnore: stats.armorIgnore,
+            bossAirBonus: stats.bossAirBonus || 0,
+          })
+        );
+        break;
+
+      case 'chain':
+        context.resolveChainLightning(this, primary, dmg);
+        break;
+
+      default:
+        break;
     }
   }
 }

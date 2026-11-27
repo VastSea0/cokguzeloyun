@@ -1,6 +1,6 @@
 /**
  * Web Audio API tabanlı prosedürel ses sentezleyici.
- * Harici ses dosyası kullanmadan kulağı yormayan, sıcak ve tok oyun sesleri üretir.
+ * 8 kedi türünün her biri ve tüm saha olayları için kulağı yormayan ses efektleri üretir.
  */
 export class SoundEngine {
   constructor() {
@@ -49,7 +49,6 @@ export class SoundEngine {
     let last = 0;
     for (let i = 0; i < length; i++) {
       const white = Math.random() * 2 - 1;
-      // Hafif pembeleştirilmiş yumuşak gürültü
       last = (last + 0.18 * white) / 1.18;
       data[i] = last * 2.1;
     }
@@ -174,22 +173,23 @@ export class SoundEngine {
   }
 
   playPlace() {
-    // Tok ahşap tık + yumuşak tüy pofu + sıcak nota
     this.playTone({ type: 'sine', freq: 195, endFreq: 92, duration: 0.11, gain: 0.28 });
     this.playNoise({ duration: 0.085, gain: 0.12, filterType: 'bandpass', freq: 680, endFreq: 340, q: 1.2 });
     this.playTone({ type: 'triangle', freq: 523.25, endFreq: 659.25, duration: 0.14, gain: 0.12, delay: 0.03, filterFreq: 1800 });
   }
 
-  playUpgrade() {
-    const notes = [523.25, 659.25, 783.99, 1046.5];
+  playUpgrade(isMastery = false) {
+    const notes = isMastery
+      ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+      : [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, idx) => {
       this.playTone({
         type: 'triangle',
         freq,
-        duration: 0.16,
+        duration: isMastery ? 0.22 : 0.16,
         gain: 0.14,
-        delay: idx * 0.055,
-        filterFreq: 2400,
+        delay: idx * 0.052,
+        filterFreq: 2600,
       });
     });
   }
@@ -200,28 +200,38 @@ export class SoundEngine {
   }
 
   playAttack(catTypeId) {
-    if (!this.canTrigger(`atk_${catTypeId}`, 48)) return;
+    if (!this.canTrigger(`atk_${catTypeId}`, 46)) return;
 
     switch (catTypeId) {
       case 'tekir':
-        // Hızlı pati savurma hışırtısı
-        this.playNoise({ duration: 0.065, gain: 0.13, filterType: 'bandpass', freq: 1450, endFreq: 620, q: 1.8 });
-        this.playTone({ type: 'sine', freq: 360, endFreq: 190, duration: 0.055, gain: 0.08 });
+        this.playNoise({ duration: 0.06, gain: 0.12, filterType: 'bandpass', freq: 1450, endFreq: 620, q: 1.8 });
+        this.playTone({ type: 'sine', freq: 360, endFreq: 190, duration: 0.05, gain: 0.08 });
         break;
       case 'siyam':
-        // Yumak fırlatma elastik tınısı
-        this.playTone({ type: 'sine', freq: 340, endFreq: 590, duration: 0.09, gain: 0.12 });
-        this.playNoise({ duration: 0.05, gain: 0.06, filterType: 'bandpass', freq: 1100, q: 2.0 });
+        this.playTone({ type: 'sine', freq: 340, endFreq: 590, duration: 0.085, gain: 0.11 });
+        break;
+      case 'smokin':
+        this.playNoise({ duration: 0.045, gain: 0.1, filterType: 'highpass', freq: 2100, q: 1.5 });
+        this.playTone({ type: 'triangle', freq: 680, endFreq: 340, duration: 0.055, gain: 0.09, filterFreq: 2200 });
         break;
       case 'sarman':
-        // Ağır kozalak savurma
-        this.playTone({ type: 'triangle', freq: 165, endFreq: 95, duration: 0.13, gain: 0.18, filterFreq: 700 });
-        this.playNoise({ duration: 0.08, gain: 0.09, filterType: 'lowpass', freq: 520, q: 1.0 });
+        this.playTone({ type: 'triangle', freq: 165, endFreq: 95, duration: 0.13, gain: 0.17, filterFreq: 700 });
+        break;
+      case 'ankara':
+        this.playTone({ type: 'sine', freq: 587.33, endFreq: 880, duration: 0.18, gain: 0.1 });
+        this.playTone({ type: 'triangle', freq: 880, duration: 0.16, gain: 0.07, delay: 0.04, filterFreq: 2200 });
         break;
       case 'van':
-        // Keskin delici ok ıslığı
-        this.playTone({ type: 'triangle', freq: 880, endFreq: 520, duration: 0.085, gain: 0.11, filterFreq: 2600 });
-        this.playNoise({ duration: 0.045, gain: 0.07, filterType: 'highpass', freq: 1800, q: 1.4 });
+        this.playTone({ type: 'triangle', freq: 920, endFreq: 520, duration: 0.08, gain: 0.11, filterFreq: 2600 });
+        this.playNoise({ duration: 0.04, gain: 0.06, filterType: 'highpass', freq: 1800, q: 1.4 });
+        break;
+      case 'calico':
+        this.playTone({ type: 'sine', freq: 310, endFreq: 460, duration: 0.1, gain: 0.1 });
+        this.playNoise({ duration: 0.07, gain: 0.08, filterType: 'bandpass', freq: 950, q: 1.6 });
+        break;
+      case 'boz':
+        this.playTone({ type: 'sawtooth', freq: 980, endFreq: 280, duration: 0.09, gain: 0.11, filterFreq: 2400 });
+        this.playNoise({ duration: 0.065, gain: 0.11, filterType: 'bandpass', freq: 2200, endFreq: 900, q: 2.2 });
         break;
       default:
         break;
@@ -230,16 +240,21 @@ export class SoundEngine {
 
   playMortarImpact() {
     if (!this.canTrigger('mortar_hit', 75)) return;
-    this.playTone({ type: 'sine', freq: 135, endFreq: 46, duration: 0.22, gain: 0.3 });
-    this.playNoise({ duration: 0.16, gain: 0.18, filterType: 'lowpass', freq: 480, endFreq: 140, q: 0.9 });
+    this.playTone({ type: 'sine', freq: 135, endFreq: 46, duration: 0.22, gain: 0.28 });
+    this.playNoise({ duration: 0.15, gain: 0.16, filterType: 'lowpass', freq: 480, endFreq: 140, q: 0.9 });
+  }
+
+  playBossRoar() {
+    if (!this.canTrigger('boss_roar', 800)) return;
+    this.playTone({ type: 'sawtooth', freq: 145, endFreq: 78, duration: 0.36, gain: 0.18, filterFreq: 520 });
   }
 
   playHit(isArmored = false) {
     if (!this.canTrigger(isArmored ? 'hit_armor' : 'hit_soft', 42)) return;
     if (isArmored) {
-      this.playTone({ type: 'triangle', freq: 720, endFreq: 460, duration: 0.045, gain: 0.09, filterFreq: 1900 });
+      this.playTone({ type: 'triangle', freq: 720, endFreq: 460, duration: 0.042, gain: 0.08, filterFreq: 1900 });
     } else {
-      this.playTone({ type: 'sine', freq: 290, endFreq: 155, duration: 0.045, gain: 0.1 });
+      this.playTone({ type: 'sine', freq: 290, endFreq: 155, duration: 0.042, gain: 0.09 });
     }
   }
 
@@ -256,9 +271,9 @@ export class SoundEngine {
         freq: 380 * pitchJitter,
         endFreq: 620 * pitchJitter,
         duration: 0.065,
-        gain: 0.11,
+        gain: 0.1,
       });
-      this.playNoise({ duration: 0.045, gain: 0.07, filterType: 'bandpass', freq: 1200, q: 2.2 });
+      this.playNoise({ duration: 0.042, gain: 0.06, filterType: 'bandpass', freq: 1200, q: 2.2 });
     }
   }
 
