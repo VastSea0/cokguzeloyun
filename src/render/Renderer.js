@@ -4,9 +4,9 @@ import { drawPest } from './PestSprites.js';
 import { setupHiDPICanvas } from './UIIcons.js';
 
 /**
- * Bahçe savaş alanı Canvas 2D çizicisi.
- * Güneş ışığı/ağaç gölgesi katmanlı çim zemini, kabartmalı taş patikayı ve dekoratif engelleri
- * offscreen önbellekte üretir; her karede canlı birimleri ve efektleri işler.
+ * Bahçe savaş alanı Canvas 2D çizicisi:
+ * Statik bahçe zeminini offscreen önbellekte tutar; kedi nanesi bulutları,
+ * destek auraları, mermiler, kediler ve haşereleri yüksek netlikte çizer.
  */
 export class Renderer {
   constructor(canvas, grid) {
@@ -49,7 +49,6 @@ export class Renderer {
 
     const ts = this.grid.tileSize;
 
-    // 1. Canlı bahçe çimi dama dokusu
     for (let r = 0; r < this.grid.rows; r++) {
       for (let c = 0; c < this.grid.cols; c++) {
         const x = c * ts;
@@ -72,7 +71,6 @@ export class Renderer {
       }
     }
 
-    // Orta bahçe sıcak gün ışığı aydınlatması
     const sunGlow = ctx.createRadialGradient(
       this.logicalWidth * 0.48,
       this.logicalHeight * 0.48,
@@ -86,19 +84,15 @@ export class Renderer {
     ctx.fillStyle = sunGlow;
     ctx.fillRect(0, 0, this.logicalWidth, this.logicalHeight);
 
-    // 2. Taş patika dış toprak oluğu
     for (let r = 0; r < this.grid.rows; r++) {
       for (let c = 0; c < this.grid.cols; c++) {
         const tile = this.grid.getTile(c, r);
         if (!tile || (tile.type !== TILE_TYPES.PATH && tile.type !== TILE_TYPES.HOME)) continue;
-        const x = c * ts;
-        const y = r * ts;
         ctx.fillStyle = '#755332';
-        ctx.fillRect(x - 4, y - 4, ts + 8, ts + 8);
+        ctx.fillRect(c * ts - 4, r * ts - 4, ts + 8, ts + 8);
       }
     }
 
-    // 3. Kaldırım taşları, veranda ve çevre öğeleri
     for (let r = 0; r < this.grid.rows; r++) {
       for (let c = 0; c < this.grid.cols; c++) {
         const tile = this.grid.getTile(c, r);
@@ -117,11 +111,9 @@ export class Renderer {
       }
     }
 
-    // Sol bahçe çiti giriş noktası
     const entry = this.grid.pathCells[0];
     drawGardenGateEntry(ctx, entry.col * ts, entry.row * ts, ts);
 
-    // 4. Köşelerde yumuşak ağaç dalı gölgeleri ve çerçeve yaprakları (derinlik hissi)
     drawCanopyShadows(ctx, this.logicalWidth, this.logicalHeight);
     drawArenaCornerLeaves(ctx, this.logicalWidth, this.logicalHeight);
   }
@@ -142,6 +134,13 @@ export class Renderer {
 
     this.renderAmbientDetails(ctx);
 
+    // Calico kedisinin patika üstündeki kedi nanesi bulutları
+    if (state.hazards) {
+      for (const hz of state.hazards) {
+        drawCatnipZone(ctx, hz, this.time);
+      }
+    }
+
     if (state.placingCatConfig) {
       this.renderBuildableGridGuide(ctx);
     }
@@ -153,7 +152,8 @@ export class Renderer {
         state.selectedCat.y,
         state.selectedCat.getRangePx(this.grid.tileSize),
         true,
-        this.time
+        this.time,
+        state.selectedCat.typeId === 'ankara'
       );
     }
 
@@ -165,7 +165,11 @@ export class Renderer {
       drawCatOnField(ctx, cat, state.selectedCat && state.selectedCat.id === cat.id);
     }
 
-    const sortedPests = [...state.pests].sort((a, b) => a.y - b.y);
+    // Yerdeki haşereler önce, uçan arılar en üstte çizilir
+    const sortedPests = [...state.pests].sort((a, b) => {
+      if (a.flying !== b.flying) return a.flying ? 1 : -1;
+      return a.y - b.y;
+    });
     for (const pest of sortedPests) {
       drawPest(ctx, pest);
     }
@@ -243,7 +247,15 @@ export class Renderer {
     const valid = canPlace && canAfford;
     const rangePx = state.placingCatConfig.levels[0].range * ts;
 
-    drawRangeCircle(ctx, cx, cy, rangePx, valid, this.time);
+    drawRangeCircle(
+      ctx,
+      cx,
+      cy,
+      rangePx,
+      valid,
+      this.time,
+      state.placingCatConfig.id === 'ankara'
+    );
 
     ctx.save();
     ctx.fillStyle = valid ? 'rgba(225, 248, 198, 0.35)' : 'rgba(198, 66, 50, 0.38)';
@@ -267,6 +279,7 @@ export class Renderer {
     } else {
       ctx.globalAlpha = 0.78;
       drawCatOnField(ctx, {
+        isGhost: true,
         typeId: state.placingCatConfig.id,
         config: state.placingCatConfig,
         level: 1,
@@ -288,16 +301,13 @@ export class Renderer {
   }
 }
 
-/**
- * Sağ paneldeki "Çevre Öğeleri" sekmesi için minyatür saha kareleri çizer.
- */
 export function drawEnvPreviewTile(canvas, kind) {
-  setupHiDPICanvas(canvas, 42, 42, (ctx) => {
+  setupHiDPICanvas(canvas, 40, 40, (ctx) => {
     ctx.fillStyle = '#73a73b';
-    ctx.fillRect(0, 0, 42, 42);
+    ctx.fillRect(0, 0, 40, 40);
 
     ctx.save();
-    ctx.scale(42 / 80, 42 / 80);
+    ctx.scale(40 / 80, 40 / 80);
     if (kind === 'path') {
       drawStonePathTile(ctx, 0, 0, 80, 1, 2);
     } else if (kind === 'home') {
@@ -310,15 +320,62 @@ export function drawEnvPreviewTile(canvas, kind) {
   });
 }
 
-function drawRangeCircle(ctx, cx, cy, radius, valid, time) {
+function drawCatnipZone(ctx, hz, time) {
+  const fade = Math.min(1, hz.life / 0.6);
+  ctx.save();
+  ctx.globalAlpha = fade * 0.82;
+
+  const grad = ctx.createRadialGradient(hz.x, hz.y, 6, hz.x, hz.y, hz.radius);
+  grad.addColorStop(0, hz.armorMelt > 0 ? 'rgba(130, 245, 165, 0.55)' : 'rgba(105, 224, 132, 0.46)');
+  grad.addColorStop(0.7, 'rgba(72, 184, 106, 0.26)');
+  grad.addColorStop(1, 'rgba(72, 184, 106, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(hz.x, hz.y, hz.radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(148, 247, 172, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 5]);
+  ctx.lineDashOffset = time * 12;
+  ctx.beginPath();
+  ctx.arc(hz.x, hz.y, hz.radius * 0.88, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Dönen nane yaprakları ve altın polen zerrecikleri
+  for (let i = 0; i < 4; i++) {
+    const a = time * 1.4 + (i * Math.PI) / 2;
+    const lx = hz.x + Math.cos(a) * (hz.radius * 0.45);
+    const ly = hz.y + Math.sin(a) * (hz.radius * 0.38);
+    ctx.fillStyle = i % 2 === 0 ? '#4cb866' : '#f7d86a';
+    ctx.beginPath();
+    ctx.arc(lx, ly, i % 2 === 0 ? 3.2 : 2.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawRangeCircle(ctx, cx, cy, radius, valid, time, isSupport = false) {
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  ctx.fillStyle = valid ? 'rgba(238, 250, 222, 0.17)' : 'rgba(198, 66, 50, 0.15)';
+  if (!valid) {
+    ctx.fillStyle = 'rgba(198, 66, 50, 0.15)';
+  } else if (isSupport) {
+    ctx.fillStyle = 'rgba(255, 228, 138, 0.18)';
+  } else {
+    ctx.fillStyle = 'rgba(238, 250, 222, 0.17)';
+  }
   ctx.fill();
 
   ctx.lineWidth = 2;
-  ctx.strokeStyle = valid ? 'rgba(255, 250, 232, 0.85)' : 'rgba(250, 178, 168, 0.85)';
+  ctx.strokeStyle = !valid
+    ? 'rgba(250, 178, 168, 0.85)'
+    : isSupport
+    ? 'rgba(255, 224, 122, 0.9)'
+    : 'rgba(255, 250, 232, 0.85)';
   ctx.setLineDash([8, 6]);
   ctx.lineDashOffset = -time * 18;
   ctx.stroke();
@@ -345,7 +402,6 @@ function drawGrassTufts(ctx, x, y, ts, col, row) {
     ctx.stroke();
   }
 
-  // Seyrek papatya ve sarı kır çiçekleri
   if (s2 > 0.8) {
     const fx = x + 18 + ((s1 * 53) % (ts - 36));
     const fy = y + 18 + ((s2 * 47) % (ts - 36));
@@ -364,7 +420,6 @@ function drawGrassTufts(ctx, x, y, ts, col, row) {
 }
 
 function drawStonePathTile(ctx, x, y, ts, col, row) {
-  // Derz dolgusu
   ctx.fillStyle = '#bca17c';
   ctx.fillRect(x, y, ts, ts);
 
@@ -385,7 +440,6 @@ function drawStonePathTile(ctx, x, y, ts, col, row) {
     ctx.fill();
     ctx.stroke();
 
-    // Üst kenar gün ışığı parlaması
     ctx.strokeStyle = 'rgba(255, 252, 242, 0.58)';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
@@ -428,7 +482,6 @@ function drawHomeVerandaTile(ctx, x, y, ts) {
     ctx.stroke();
   }
 
-  // Kırmızı veranda paspası
   ctx.fillStyle = '#cf5a3c';
   ctx.strokeStyle = '#5c2113';
   ctx.lineWidth = 1.4;
@@ -437,7 +490,6 @@ function drawHomeVerandaTile(ctx, x, y, ts) {
   ctx.fill();
   ctx.stroke();
 
-  // Süt kasesi
   ctx.fillStyle = '#3f8094';
   ctx.strokeStyle = '#1e424d';
   ctx.lineWidth = 1.5;
@@ -646,24 +698,39 @@ function drawProjectile(ctx, proj) {
     ctx.lineWidth = 1.3;
     ctx.strokeStyle = '#2d1c12';
     ctx.stroke();
+  } else if (proj.kind === 'thorn') {
+    if (proj.trail.length > 1) {
+      ctx.strokeStyle = 'rgba(72, 168, 86, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(proj.trail[0].x, proj.trail[0].y);
+      ctx.lineTo(proj.x, proj.y);
+      ctx.stroke();
+    }
 
-    ctx.strokeStyle = 'rgba(255, 250, 242, 0.55)';
+    ctx.translate(proj.x, proj.y);
+    ctx.rotate(proj.angle);
+    ctx.fillStyle = '#388542';
+    ctx.strokeStyle = '#183b1c';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.arc(-1, 0, 4.8, -1.1, 1.1);
-    ctx.moveTo(-4.5, -2.5);
-    ctx.quadraticCurveTo(0, 1, 4.5, -2);
+    ctx.moveTo(9, 0);
+    ctx.lineTo(-5, -3.2);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-5, 3.2);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
   } else if (proj.kind === 'mortar') {
     const shadowScale = Math.max(0.45, 1 - proj.arcHeight / 120);
     ctx.fillStyle = 'rgba(34, 22, 11, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(proj.x, proj.y + 4, 10 * shadowScale, 6.5 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(proj.x, proj.y + 4, 9 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const scaleBoost = 1 + proj.arcHeight / 175;
+    const rScale = (proj.isClusterChild ? 0.68 : 1) * (1 + proj.arcHeight / 175);
     ctx.translate(proj.x, proj.y - proj.arcHeight);
-    ctx.scale(scaleBoost, scaleBoost);
+    ctx.scale(rScale, rScale);
     ctx.rotate(proj.spinAngle);
 
     ctx.beginPath();
@@ -673,16 +740,20 @@ function drawProjectile(ctx, proj) {
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = '#381e0a';
     ctx.stroke();
-
-    ctx.strokeStyle = '#b97b45';
-    ctx.lineWidth = 1.2;
+  } else if (proj.kind === 'trapPouch') {
+    ctx.fillStyle = 'rgba(34, 22, 11, 0.22)';
     ctx.beginPath();
-    ctx.moveTo(-5, -4);
-    ctx.lineTo(4, 4);
-    ctx.moveTo(-4, 4);
-    ctx.lineTo(5, -4);
-    ctx.moveTo(0, -6);
-    ctx.lineTo(0, 6);
+    ctx.ellipse(proj.x, proj.y + 4, 7, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(proj.x, proj.y - proj.arcHeight);
+    ctx.rotate(proj.spinAngle * 0.5);
+    ctx.fillStyle = '#5bb872';
+    ctx.strokeStyle = '#23522e';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 1, 6.8, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
   } else if (proj.kind === 'pierce') {
     if (proj.trail.length > 1) {
