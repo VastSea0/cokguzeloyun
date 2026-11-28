@@ -1,0 +1,345 @@
+@media (orientation: landscape) {
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body {
+    padding: var(--pati-safe-top, 0px) var(--pati-safe-right, 0px)
+      var(--pati-safe-bottom, 0px) var(--pati-safe-left, 0px);
+  }
+
+  .battle-shell {
+    --battle-spacing: clamp(3px, .65vw, 8px);
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: var(--battle-spacing);
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(146px, 26%, 315px);
+    gap: var(--battle-spacing);
+  }
+
+  .battle-shell .play-workspace { display: contents; }
+
+  .battle-shell .stage-column {
+    grid-area: 1 / 1 / -1;
+    container-type: size;
+    justify-content: center;
+    align-items: center;
+    min-height: 0;
+    padding: 2px;
+    overflow: hidden;
+  }
+
+  .battle-shell .canvas-frame {
+    width: min(100%, calc(100cqh * 1.68));
+    height: min(100%, calc(100cqw / 1.36));
+    aspect-ratio: auto;
+    flex: none;
+  }
+
+  .battle-shell .top-hud {
+    grid-area: 1 / 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    min-height: 0;
+    gap: 3px;
+    padding: 3px;
+  }
+
+  .battle-shell :is(.brand-cluster, .vitals-and-wave, .top-hud .controls-cluster) { display: contents; }
+  .battle-shell #openMenuBtn { grid-area: 1 / 1; }
+  .battle-shell #speedBtn { grid-area: 1 / 2; }
+  .battle-shell #pauseBtn { grid-area: 1 / 3; position: relative; }
+  .battle-shell .vitals-strip {
+    grid-area: 2 / 1 / auto / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .battle-shell #startWaveBtn { grid-area: 3 / 1 / auto / -1; }
+
+  .battle-shell .top-hud :is(.hud-pill-btn, .vital-pill, .btn-wave-cta) {
+    justify-content: center;
+    min-width: 0;
+    min-height: clamp(30px, 9dvh, 44px);
+    padding: 2px 3px;
+    gap: 2px;
+    font-size: clamp(12px, 1.6vw, 16px);
+  }
+
+  .battle-shell #startWaveBtn { white-space: normal; line-height: 1.08; }
+  .battle-shell .vital-value { font-size: clamp(12px, 1.8vw, 18px); }
+  .battle-shell .vital-pill canvas { width: 15px; height: 15px; flex-shrink: 0; }
+
+  .battle-shell #pauseLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
+  .battle-shell :is(.pennant-canvas, .brand-plaque, .vital-label, .audio-pill, #restartBtn, .stage-footer) {
+    display: none;
+  }
+
+  .battle-shell .command-sidebar {
+    grid-area: 2 / 2;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    contain: size;
+    gap: 3px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .battle-shell .roster-card { display: contents; }
+
+  .battle-shell .sidebar-tabs {
+    grid-area: 1 / 1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+  }
+
+  .battle-shell .sidebar-tab,
+  .battle-shell .sidebar-tab.is-active {
+    display: flex;
+    min-height: clamp(31px, 9dvh, 42px);
+    height: auto;
+    margin: 0;
+    padding: 2px;
+    border: 1px solid var(--frame);
+    border-radius: 5px;
+    font-size: clamp(11px, 1.5vw, 15px);
+    line-height: 1.12;
+  }
+
+  .battle-shell .sidebar-tab canvas { display: none; }
+
+  .battle-shell :is(.roster-body, .context-card) {
+    grid-area: 2 / 1;
+    align-self: start;
+    position: static;
+    min-height: 0;
+    max-height: 100%;
+    padding: 4px;
+    overflow: hidden;
+  }
+
+  .battle-shell[data-context='intel']:not([data-sidebar-tab='wave']) .context-card,
+  .battle-shell[data-context='intel'][data-sidebar-tab='wave'] .roster-body,
+  .battle-shell[data-context='preview'] .context-card,
+  .battle-shell[data-context='inspector'] :is(.roster-body, .sidebar-tabs) {
+    display: none;
+  }
+
+  .battle-shell[data-context='inspector'] .context-card { grid-area: 1 / 1 / -1; }
+  .battle-shell[data-context='preview'] .sidebar-tabs { display: none; }
+  .battle-shell[data-context='preview'] .roster-body { grid-area: 1 / 1 / -1; }
+
+  .battle-shell .cat-roster { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+
+  .battle-shell .cat-slot {
+    grid-template-columns: 29px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+    min-height: 45px;
+    padding: 2px 4px;
+    text-align: start;
+  }
+
+  .battle-shell .cat-slot.is-unaffordable {
+    opacity: 1;
+    background: #ecdec2;
+    border-color: #bfaa88;
+  }
+
+  .battle-shell .cat-slot[aria-pressed="true"] {
+    background: #ffcf69;
+    box-shadow: inset 0 0 0 2px #a75b20;
+  }
+
+  .battle-shell .mobile-roster-actions {
+    display: none;
+    grid-template-columns: .75fr 1.25fr;
+    gap: 3px;
+    margin-top: 4px;
+  }
+
+  .battle-shell[data-context='preview'] .mobile-roster-actions { display: grid; }
+  .battle-shell[data-context='preview'] .garden-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .battle-shell .mobile-roster-actions button {
+    min-height: 42px;
+    padding: 3px;
+    font-size: 12px;
+    line-height: 1.12;
+    white-space: normal;
+  }
+  .battle-shell #cancelPlacementBtn { display: none; }
+
+  .battle-shell :is(.cat-slot-portrait, .cat-portrait-wrap) {
+    width: 29px;
+    height: 29px;
+  }
+
+  .battle-shell .cat-slot-name,
+  .battle-shell .card-banner-title {
+    font-size: clamp(12px, 1.6vw, 16px);
+    white-space: normal;
+    line-height: 1.1;
+  }
+
+  .battle-shell .cat-slot-bottom { justify-content: start; margin: 0; }
+  .battle-shell .cat-cost-pill { font-size: 11px; padding-block: 0; }
+  .battle-shell .garden-hint { margin: 4px 0 0; padding: 3px 4px; font: 700 12px/1.18 var(--font-sans); }
+
+  .battle-shell :is(.cat-key-pip, .cat-slot-role, .cat-air-tag) { display: none; }
+
+  .battle-shell .battle-pager {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 3px;
+    margin-top: 4px;
+    color: #58371e;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .battle-pager button {
+    min-width: 38px;
+    min-height: 38px;
+    border: 1px solid #a98457;
+    border-radius: 5px;
+    background: #f6d48f;
+    color: #523219;
+    font: 800 20px/1 var(--font-sans);
+  }
+
+  .battle-pager button:disabled { opacity: .45; }
+
+  .battle-shell .env-guide-list,
+  .battle-shell .pest-preview-list { max-height: none; overflow: visible; }
+
+  .battle-shell[data-sidebar-tab='env'] .roster-body { display: flex; flex-direction: column; }
+  .battle-shell[data-sidebar-tab='env'][data-context='inspector'] .roster-body { display: none; }
+  .battle-shell #envGuideList + .battle-pager { order: -1; margin: 0 0 3px; }
+  .battle-shell .env-item { display: flow-root; padding: 3px; font-size: 12px; line-height: 1.2; }
+  .battle-shell .env-item canvas { float: left; width: 23px !important; height: 23px !important; margin: 0 4px 1px 0; }
+  .battle-shell .env-item :is(strong, span) { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+  .battle-shell .env-item span { font-size: 12px; }
+  .battle-shell :is(.env-item, .pest-preview-item, .cat-slot).is-off-page { display: none; }
+  .battle-shell .pest-preview-item { grid-template-columns: 23px minmax(0, 1fr) auto; padding: 2px 3px; gap: 3px; }
+  .battle-shell .pest-preview-canvas { width: 23px; height: 23px; }
+  .battle-shell .pest-preview-name { white-space: normal; font-size: 11px; }
+  .battle-shell .pest-tag-chip { display: none; }
+  .battle-shell .pest-preview-count { padding: 1px 3px; font-size: 11px; }
+  .battle-shell .card-banner { min-height: 28px; padding: 3px; gap: 3px; }
+  .battle-shell .card-banner-left { gap: 3px; }
+  .battle-shell #iconIntelFlag { display: none; }
+  .battle-shell .wave-reward-tag { padding: 2px 3px; font-size: 10px; }
+  .battle-shell .context-inner { flex: none; gap: 3px; }
+  .battle-shell .intel-desc { font-size: 12px; margin-block: 2px; }
+
+  .battle-shell .context-card :is(.hud-pill-btn, .btn-upgrade, .btn-sell, .btn-banner-close) {
+    min-height: 30px;
+    white-space: normal;
+    line-height: 1.1;
+    font-size: 11px;
+  }
+
+  .battle-shell #cancelPlacementBtn { order: -1; margin: 0; }
+
+  .battle-shell :is(.placement-shortcut, #inspectorPortrait, #inspCatRole, #intelDescription,
+    #nextUpgradeSummary, .upgrade-box-head, .mastery-prompt, .mastery-branch-btn small,
+    .mastery-branch-btn p, #previewMasteryHint) { display: none; }
+
+  .battle-shell #inspectorDetailsBtn { display: block; }
+  .battle-shell #catInspectorView:not(.is-showing-stats) :is(.inspector-identity, #inspStatGrid),
+  .battle-shell #catInspectorView.is-showing-stats :is(#linearUpgradeBox, #masteryChoiceBox, #maxLevelBox, .inspector-bottom-bar) {
+    display: none;
+  }
+  .battle-shell #catInspectorView.is-showing-stats :is(.inspector-identity, #inspCatRole, #inspStatGrid) {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+  .battle-shell #catInspectorView.is-showing-stats #inspStatGrid { display: grid; }
+  .battle-shell .priority-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+  .battle-shell .priority-pill { min-height: 27px; padding: 1px; font-size: 10px; }
+  .battle-shell :is(.stat-grid, .inspector-bottom-bar, .upgrade-roadmap-box, .mastery-choice-box) {
+    margin: 0;
+    padding: 0;
+  }
+  .battle-shell .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+  .battle-shell .stat-cell { padding: 1px 3px; }
+  .battle-shell .stat-cell :is(dt, dd) { font-size: 10px; line-height: 1.15; }
+  .battle-shell .btn-upgrade { gap: 2px; padding: 2px; }
+  .battle-shell .btn-upgrade-cost { padding: 1px 3px; font-size: 10px; }
+  .battle-shell .mastery-cards-row { gap: 3px; }
+  .battle-shell .mastery-branch-btn { min-height: 34px; padding: 2px; }
+  .battle-shell .mastery-branch-top { flex-wrap: wrap; gap: 1px; font-size: 10px; }
+
+  .game-dialog .overlay-plaque,
+  .confirm-dialog .overlay-plaque {
+    padding: 6px 10px;
+    overflow: hidden;
+  }
+
+  .pause-menu-stack { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pause-menu-stack button { min-height: 38px; }
+
+}
+
+@media (orientation: landscape) and (max-height: 370px) {
+  .battle-shell .top-hud {
+    gap: 2px;
+    padding: 2px;
+    border-width: 2px;
+  }
+
+  .battle-shell .battle-pager button { min-height: 34px; }
+  .battle-shell .mobile-roster-actions button { min-height: 38px; }
+}
+
+@media (orientation: landscape) and (max-height: 370px) {
+  .battle-shell #catInspectorView.is-showing-stats .insp-role-row:not(:has(#inspBuffBadge:not([hidden]))) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
+  .battle-shell #catInspectorView.is-showing-stats #inspStatGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+  }
+
+  .battle-shell #inspStatGrid .stat-cell {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .battle-shell #inspStatGrid dd { margin: 0; }
+}

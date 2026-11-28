@@ -8,6 +8,7 @@
     "start": "node ./scripts/server.mjs --open",
     "dev": "node ./scripts/server.mjs --open",
     "serve": "node ./scripts/server.mjs",
-    "check": "node ./scripts/check.mjs"
+    "check": "node ./scripts/check.mjs",
+    "build:android": "bash ./scripts/build-android.sh"
   }
 }
