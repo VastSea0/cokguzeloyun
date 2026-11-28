@@ -1,5 +1,6 @@
 import { TILE_TYPES } from '../core/Grid.js';
 import { drawCatOnField } from './CatSprites.js';
+import { drawGardenProp, drawGardenScene } from './GardenScene.js';
 import { drawPest } from './PestSprites.js';
 import { setupHiDPICanvas } from './UIIcons.js';
 
@@ -48,84 +49,7 @@ export class Renderer {
     const ctx = this.bgCanvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const ts = this.grid.tileSize;
-    const biome = this.grid.biome || 'garden';
-    const grassA = biome === 'autumn' ? '#8c913b' : biome === 'courtyard' ? '#517a48' : '#76aa3e';
-    const grassB = biome === 'autumn' ? '#7f8432' : biome === 'courtyard' ? '#476e3f' : '#6b9d35';
-
-    for (let r = 0; r < this.grid.rows; r++) {
-      for (let c = 0; c < this.grid.cols; c++) {
-        const x = c * ts;
-        const y = r * ts;
-        const checker = (r + c) % 2 === 0;
-
-        ctx.fillStyle = checker ? grassA : grassB;
-        ctx.fillRect(x, y, ts, ts);
-
-        const seed = hash2D(c, r);
-        ctx.fillStyle = seed > 0.5 ? 'rgba(186, 212, 102, 0.16)' : 'rgba(38, 62, 18, 0.14)';
-        ctx.beginPath();
-        ctx.arc(x + 22 + seed * 30, y + 24 + ((seed * 7) % 1) * 28, 17, 0, Math.PI * 2);
-        ctx.fill();
-
-        const tile = this.grid.getTile(c, r);
-        if (tile && tile.type === TILE_TYPES.GRASS) {
-          drawGrassTufts(ctx, x, y, ts, c, r, biome);
-        }
-      }
-    }
-
-    const sunGlow = ctx.createRadialGradient(
-      this.logicalWidth * 0.48,
-      this.logicalHeight * 0.48,
-      40,
-      this.logicalWidth * 0.48,
-      this.logicalHeight * 0.48,
-      this.logicalWidth * 0.56
-    );
-    sunGlow.addColorStop(
-      0,
-      biome === 'courtyard' ? 'rgba(190, 232, 245, 0.13)' : 'rgba(255, 248, 196, 0.17)'
-    );
-    sunGlow.addColorStop(1, 'rgba(30, 52, 14, 0.14)');
-    ctx.fillStyle = sunGlow;
-    ctx.fillRect(0, 0, this.logicalWidth, this.logicalHeight);
-
-    for (let r = 0; r < this.grid.rows; r++) {
-      for (let c = 0; c < this.grid.cols; c++) {
-        const tile = this.grid.getTile(c, r);
-        if (!tile || (tile.type !== TILE_TYPES.PATH && tile.type !== TILE_TYPES.HOME)) continue;
-        ctx.fillStyle = '#755332';
-        ctx.fillRect(c * ts - 4, r * ts - 4, ts + 8, ts + 8);
-      }
-    }
-
-    for (let r = 0; r < this.grid.rows; r++) {
-      for (let c = 0; c < this.grid.cols; c++) {
-        const tile = this.grid.getTile(c, r);
-        if (!tile) continue;
-        const x = c * ts;
-        const y = r * ts;
-
-        if (tile.type === TILE_TYPES.PATH) {
-          drawStonePathTile(ctx, x, y, ts, c, r);
-        } else if (tile.type === TILE_TYPES.HOME) {
-          drawStonePathTile(ctx, x, y, ts, c, r);
-          drawHomeVerandaTile(ctx, x, y, ts);
-        } else if (tile.type === TILE_TYPES.DECOR) {
-          drawDecorObstacle(ctx, x, y, ts, tile.decorKind);
-        }
-      }
-    }
-
-    const entries = this.grid.entryCells || [this.grid.pathCells[0]];
-    for (const entry of entries) {
-      if (entry) {
-        drawGardenGateEntry(ctx, entry.col * ts, entry.row * ts, ts, this.grid.rows);
-      }
-    }
-
-    drawCanopyShadows(ctx, this.logicalWidth, this.logicalHeight);
+    drawGardenScene(ctx, this.grid);
   }
 
   render(state, dt) {
@@ -150,7 +74,7 @@ export class Renderer {
     this.renderAmbientDetails(ctx, state);
 
     // Dalga başlamadan önce aktif giriş kollarını gösteren akıcı patika kılavuzu
-    if (state.waveActive === false) {
+    if (!state.waveActive && this.grid.routes.length > 1) {
       this.renderRouteFlowIndicators(ctx);
     }
 
@@ -161,7 +85,7 @@ export class Renderer {
     }
 
     if (state.placingCatConfig) {
-      this.renderBuildableGridGuide(ctx);
+      this.renderBuildableGridGuide(ctx, state);
     }
 
     if (state.selectedCat) {
@@ -205,9 +129,9 @@ export class Renderer {
 
     state.effects.render(ctx, this.logicalWidth, this.logicalHeight);
 
-    // Biyoma özel uçuşan atmosfer parçacıkları ve rüzgarda sallanan köşe yaprakları
+    // Biyoma özel atmosfer hareketleri
     this.renderBiomeAtmosphere(ctx);
-    drawAnimatedCornerLeaves(ctx, this.logicalWidth, this.logicalHeight, this.time, this.grid.biome);
+
 
     ctx.restore();
   }
@@ -247,7 +171,7 @@ export class Renderer {
     const lastLane = this.grid.pathsCells && this.grid.pathsCells[0];
     const homeCell = lastLane && lastLane[lastLane.length - 1];
     if (homeCell) {
-      const hx = homeCell.col * ts + 65;
+      const hx = homeCell.col * ts + 40;
       const hy = homeCell.row * ts + 40;
       let dangerNear = false;
       for (const p of state.pests) {
@@ -271,44 +195,30 @@ export class Renderer {
   }
 
   renderRouteFlowIndicators(ctx) {
-    const routes = this.grid.routes || [this.grid.waypoints];
-    ctx.save();
-
-    for (let rIdx = 0; rIdx < routes.length; rIdx++) {
-      const pts = routes[rIdx];
-      if (!pts || pts.length < 2) continue;
-
-      // Her rota boyunca hareket eden yumuşak kehribar yön okları
-      ctx.strokeStyle = 'rgba(255, 238, 184, 0.42)';
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = 'round';
-      ctx.setLineDash([6, 18]);
-      ctx.lineDashOffset = -this.time * 42;
-
+    const pulse = 2 * Math.sin(this.time * 4);
+    for (const [outside, entry] of this.grid.routes) {
+      const angle = Math.atan2(entry.y - outside.y, entry.x - outside.x);
+      ctx.save();
+      ctx.translate(entry.x, entry.y);
+      ctx.rotate(angle);
+      ctx.translate(10 + pulse, 0);
       ctx.beginPath();
-      ctx.moveTo(pts[1].x, pts[1].y);
-      for (let i = 2; i < pts.length - 1; i++) {
-        ctx.lineTo(pts[i].x, pts[i].y);
-      }
+      ctx.moveTo(-10, -7);
+      ctx.lineTo(-2, -7);
+      ctx.lineTo(-2, -12);
+      ctx.lineTo(12, 0);
+      ctx.lineTo(-2, 12);
+      ctx.lineTo(-2, 7);
+      ctx.lineTo(-10, 7);
+      ctx.closePath();
+      ctx.fillStyle = '#f1c879';
+      ctx.strokeStyle = '#6d5138';
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.fill();
       ctx.stroke();
+      ctx.restore();
     }
-
-    ctx.setLineDash([]);
-    // Giriş kapılarında nefes alan uyarı halkası
-    const ts = this.grid.tileSize;
-    const pulse = 0.55 + Math.sin(this.time * 4.2) * 0.28;
-    for (const entry of this.grid.entryCells || []) {
-      if (!entry) continue;
-      const ex = entry.col * ts + ts * 0.5;
-      const ey = entry.row * ts + ts * 0.5;
-      ctx.strokeStyle = `rgba(246, 178, 75, ${pulse * 0.65})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(ex, ey, 14 + pulse * 5, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    ctx.restore();
   }
 
   renderBiomeAtmosphere(ctx) {
@@ -364,17 +274,33 @@ export class Renderer {
     ctx.restore();
   }
 
-  renderBuildableGridGuide(ctx) {
+  renderBuildableGridGuide(ctx, state) {
     const ts = this.grid.tileSize;
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 250, 228, 0.24)';
-    ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(255, 248, 195, 0.56)';
 
     for (let r = 0; r < this.grid.rows; r++) {
       for (let c = 0; c < this.grid.cols; c++) {
         if (this.grid.canPlaceAt(c, r)) {
-          ctx.strokeRect(c * ts + 2, r * ts + 2, ts - 4, ts - 4);
+          ctx.beginPath();
+          ctx.arc((c + 0.5) * ts, (r + 0.5) * ts, 3, 0, Math.PI * 2);
+          ctx.fill();
         }
+      }
+    }
+    if (state.gardenIntro && !state.waveActive) {
+      const wave = state.waveManager.currentWaveNumber;
+      const type = state.placingCatConfig.id;
+      const col = wave === 1 && type === 'tekir' ? 2 : wave === 2 && type === 'siyam' ? 4 : null;
+      if (col !== null && !state.cats.some((cat) => cat.typeId === type) && this.grid.canPlaceAt(col, 3)) {
+        const { x, y } = this.grid.getCellCenter(col, 3);
+        ctx.beginPath();
+        ctx.ellipse(x, y, 25, 22, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(248, 216, 128, 0.38)';
+        ctx.fill();
+        ctx.strokeStyle = '#f4dea0';
+        ctx.lineWidth = 2;
+        ctx.stroke();
       }
     }
     ctx.restore();
@@ -457,7 +383,7 @@ export class Renderer {
         earTwitchSide: 1,
         blinkTimer: 0,
         swipeSide: 1,
-      });
+      }, false);
     }
     ctx.restore();
   }
@@ -469,15 +395,10 @@ export function drawEnvPreviewTile(canvas, kind) {
     ctx.fillRect(0, 0, 40, 40);
 
     ctx.save();
-    ctx.scale(40 / 80, 40 / 80);
-    if (kind === 'path') {
-      drawStonePathTile(ctx, 0, 0, 80, 1, 2);
-    } else if (kind === 'home') {
-      drawStonePathTile(ctx, 0, 0, 80, 11, 6);
-      drawHomeVerandaTile(ctx, 0, 0, 80);
-    } else {
-      drawDecorObstacle(ctx, 0, 0, 80, kind);
-    }
+    ctx.translate(20, 20);
+    ctx.scale(0.47, 0.47);
+    ctx.lineJoin = 'round';
+    drawGardenProp(ctx, kind);
     ctx.restore();
   });
 }
@@ -577,355 +498,6 @@ function drawRangeCircle(ctx, cx, cy, radius, valid, time, isSupport = false) {
   ctx.lineDashOffset = -time * 18;
   ctx.stroke();
   ctx.restore();
-}
-
-function drawGrassTufts(ctx, x, y, ts, col, row, biome = 'garden') {
-  const s1 = hash2D(col * 3 + 1, row * 7 + 2);
-  const s2 = hash2D(col * 5 + 4, row * 3 + 9);
-
-  if (s1 > 0.34) {
-    const tx = x + 16 + s1 * (ts - 32);
-    const ty = y + 18 + s2 * (ts - 34);
-    ctx.strokeStyle = biome === 'autumn' ? '#636120' : biome === 'courtyard' ? '#33522c' : '#4c7624';
-    ctx.lineWidth = 1.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(tx, ty);
-    ctx.quadraticCurveTo(tx - 3, ty - 6, tx - 5, ty - 9);
-    ctx.moveTo(tx, ty);
-    ctx.quadraticCurveTo(tx + 1, ty - 7, tx + 2, ty - 10);
-    ctx.moveTo(tx, ty);
-    ctx.quadraticCurveTo(tx + 4, ty - 5, tx + 6, ty - 8);
-    ctx.stroke();
-  }
-
-  if (biome === 'autumn' && s2 > 0.62) {
-    const lx = x + 16 + ((s1 * 49) % (ts - 32));
-    const ly = y + 16 + ((s2 * 43) % (ts - 32));
-    ctx.fillStyle = s1 > 0.5 ? '#d96926' : '#e8a829';
-    ctx.beginPath();
-    ctx.ellipse(lx, ly, 4.2, 2.4, s1 * 3, 0, Math.PI * 2);
-    ctx.fill();
-    return;
-  }
-
-  if (s2 > 0.8) {
-    const fx = x + 18 + ((s1 * 53) % (ts - 36));
-    const fy = y + 18 + ((s2 * 47) % (ts - 36));
-    ctx.fillStyle = s1 > 0.56 ? '#fbf7eb' : '#f5c648';
-    for (let i = 0; i < 5; i++) {
-      const a = (Math.PI * 2 * i) / 5;
-      ctx.beginPath();
-      ctx.arc(fx + Math.cos(a) * 3.1, fy + Math.sin(a) * 3.1, 1.85, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#d9811e';
-    ctx.beginPath();
-    ctx.arc(fx, fy, 1.75, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function drawStonePathTile(ctx, x, y, ts, col, row) {
-  ctx.fillStyle = '#bca17c';
-  ctx.fillRect(x, y, ts, ts);
-
-  const stones = [
-    { ox: 4, oy: 4, w: 34, h: 34, r: 6, shade: '#e5d6b8' },
-    { ox: 42, oy: 4, w: 34, h: 34, r: 6, shade: '#dfd0b0' },
-    { ox: 4, oy: 42, w: 34, h: 34, r: 6, shade: '#dfd0b2' },
-    { ox: 42, oy: 42, w: 34, h: 34, r: 6, shade: '#e8dac0' },
-  ];
-
-  const jitter = (hash2D(col, row) - 0.5) * 1.6;
-  for (const st of stones) {
-    ctx.fillStyle = st.shade;
-    ctx.strokeStyle = '#9e825d';
-    ctx.lineWidth = 1.35;
-    ctx.beginPath();
-    ctx.roundRect(x + st.ox + jitter * 0.3, y + st.oy, st.w, st.h, st.r);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(255, 252, 242, 0.58)';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(x + st.ox + 5, y + st.oy + 2);
-    ctx.lineTo(x + st.ox + st.w - 5, y + st.oy + 2);
-    ctx.stroke();
-  }
-}
-
-function drawGardenGateEntry(ctx, x, y, ts, totalRows = 8) {
-  ctx.save();
-  const row = Math.round(y / ts);
-  const col = Math.round(x / ts);
-
-  if (col === 0) {
-    for (const py of [y + 3, y + ts - 15]) {
-      ctx.fillStyle = '#6b4428';
-      ctx.strokeStyle = '#38200f';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(x + 2, py, 13, 12, 3);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(188, 66, 42, 0.76)';
-    ctx.beginPath();
-    ctx.moveTo(x + 28, y + ts * 0.5);
-    ctx.lineTo(x + 16, y + ts * 0.5 - 7);
-    ctx.lineTo(x + 16, y + ts * 0.5 + 7);
-    ctx.closePath();
-    ctx.fill();
-  } else if (row === 0 || row === totalRows - 1) {
-    const isTop = row === 0;
-    for (const px of [x + 3, x + ts - 15]) {
-      ctx.fillStyle = '#6b4428';
-      ctx.strokeStyle = '#38200f';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(px, isTop ? y + 2 : y + ts - 14, 12, 12, 3);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(188, 66, 42, 0.76)';
-    ctx.beginPath();
-    if (isTop) {
-      ctx.moveTo(x + ts * 0.5, y + 28);
-      ctx.lineTo(x + ts * 0.5 - 7, y + 16);
-      ctx.lineTo(x + ts * 0.5 + 7, y + 16);
-    } else {
-      ctx.moveTo(x + ts * 0.5, y + ts - 28);
-      ctx.lineTo(x + ts * 0.5 - 7, y + ts - 16);
-      ctx.lineTo(x + ts * 0.5 + 7, y + ts - 16);
-    }
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-function drawHomeVerandaTile(ctx, x, y, ts) {
-  ctx.save();
-  ctx.fillStyle = '#8b5a36';
-  ctx.strokeStyle = '#3d2412';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.roundRect(x + 28, y - 6, ts - 26, ts + 12, 6);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.strokeStyle = '#5c381f';
-  ctx.lineWidth = 1.3;
-  for (let py = y + 6; py < y + ts + 6; py += 14) {
-    ctx.beginPath();
-    ctx.moveTo(x + 29, py);
-    ctx.lineTo(x + ts, py);
-    ctx.stroke();
-  }
-
-  ctx.fillStyle = '#cf5a3c';
-  ctx.strokeStyle = '#5c2113';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.roundRect(x + 32, y + 19, 26, 42, 5);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#3f8094';
-  ctx.strokeStyle = '#1e424d';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(x + 65, y + 40, 10, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#fff9ec';
-  ctx.beginPath();
-  ctx.arc(x + 65, y + 40, 6.6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawDecorObstacle(ctx, x, y, ts, kind) {
-  const cx = x + ts / 2;
-  const cy = y + ts / 2;
-  ctx.save();
-
-  if (kind === 'pond') {
-    ctx.fillStyle = 'rgba(28, 44, 14, 0.25)';
-    ctx.beginPath();
-    ctx.ellipse(cx + 2, cy + 4, 33, 26, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#8c887e';
-    ctx.strokeStyle = '#4e4b44';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 32, 25, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    const waterGrad = ctx.createRadialGradient(cx - 5, cy - 4, 3, cx, cy, 26);
-    waterGrad.addColorStop(0, '#78c6d9');
-    waterGrad.addColorStop(1, '#367c91');
-    ctx.fillStyle = waterGrad;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 26.5, 20, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#539442';
-    ctx.beginPath();
-    ctx.arc(cx + 6, cy - 1, 8.5, 0.3, Math.PI * 1.9);
-    ctx.lineTo(cx + 6, cy - 1);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#fbf0d9';
-    ctx.beginPath();
-    ctx.arc(cx + 7, cy - 3, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (kind === 'flowerbed') {
-    ctx.fillStyle = 'rgba(28, 44, 14, 0.26)';
-    ctx.beginPath();
-    ctx.roundRect(x + 12, y + 17, ts - 20, ts - 28, 10);
-    ctx.fill();
-
-    ctx.fillStyle = '#8f5630';
-    ctx.strokeStyle = '#472611';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.roundRect(x + 10, y + 14, ts - 20, ts - 28, 9);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#523721';
-    ctx.beginPath();
-    ctx.roundRect(x + 15, y + 19, ts - 30, ts - 38, 6);
-    ctx.fill();
-
-    const bushes = [
-      { bx: cx - 13, by: cy - 3, c: '#558c38', fc: '#f0a22e' },
-      { bx: cx + 12, by: cy + 2, c: '#4b7e31', fc: '#df5548' },
-      { bx: cx, by: cy - 1, c: '#639c42', fc: '#f8da5b' },
-    ];
-    for (const b of bushes) {
-      ctx.fillStyle = b.c;
-      ctx.beginPath();
-      ctx.arc(b.bx, b.by, 11.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = b.fc;
-      ctx.beginPath();
-      ctx.arc(b.bx - 2.5, b.by - 2, 3.1, 0, Math.PI * 2);
-      ctx.arc(b.bx + 4, b.by + 2.2, 2.7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else {
-    ctx.fillStyle = 'rgba(28, 44, 14, 0.26)';
-    ctx.beginPath();
-    ctx.ellipse(cx + 2, cy + 7, 24, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#6e482b';
-    ctx.strokeStyle = '#3b2413';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 3, 21.5, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#d8b489';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy - 3, 18.5, 12.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.strokeStyle = '#9e7449';
-    ctx.lineWidth = 1.05;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy - 3, 11.5, 7.2, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(cx, cy - 3, 5.2, 3.2, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  ctx.restore();
-}
-
-function drawCanopyShadows(ctx, w, h) {
-  ctx.save();
-  const blobs = [
-    [35, 25, 115],
-    [130, 12, 85],
-    [w - 40, 22, 110],
-    [w - 140, 10, 80],
-    [30, h - 25, 95],
-    [w - 45, h - 20, 90],
-  ];
-  for (const [bx, by, br] of blobs) {
-    const g = ctx.createRadialGradient(bx, by, br * 0.15, bx, by, br);
-    g.addColorStop(0, 'rgba(28, 54, 12, 0.34)');
-    g.addColorStop(1, 'rgba(28, 54, 12, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(bx, by, br, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-function drawAnimatedCornerLeaves(ctx, w, h, time, biome = 'garden') {
-  const corners = [
-    [0, 0, 1, 1],
-    [w, 0, -1, 1],
-    [0, h, 1, -1],
-    [w, h, -1, -1],
-  ];
-
-  const c1 = biome === 'autumn' ? '#c96224' : biome === 'courtyard' ? '#3f7354' : '#5c9431';
-  const c2 = biome === 'autumn' ? '#e39629' : biome === 'courtyard' ? '#528c69' : '#6ba63b';
-  const c3 = biome === 'autumn' ? '#9c4318' : biome === 'courtyard' ? '#2d573e' : '#4b7e24';
-
-  for (let idx = 0; idx < corners.length; idx++) {
-    const [cx, cy, sx, sy] = corners[idx];
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(sx, sy);
-
-    const sway = Math.sin(time * 1.6 + idx * 1.2) * 0.055;
-    const leaves = [
-      { x: 4, y: 24, r: 0.35 + sway, len: 35, wid: 13, c: c1 },
-      { x: 24, y: 4, r: 1.18 - sway * 0.8, len: 33, wid: 12, c: c2 },
-      { x: 8, y: 8, r: 0.78 + sway * 0.6, len: 39, wid: 14, c: c3 },
-    ];
-
-    for (const lf of leaves) {
-      ctx.save();
-      ctx.translate(lf.x, lf.y);
-      ctx.rotate(lf.r);
-      ctx.fillStyle = lf.c;
-      ctx.strokeStyle = 'rgba(22, 38, 10, 0.68)';
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(-6, 0);
-      ctx.quadraticCurveTo(lf.len * 0.45, -lf.wid, lf.len, 0);
-      ctx.quadraticCurveTo(lf.len * 0.45, lf.wid, -6, 0);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(255, 248, 214, 0.28)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(lf.len * 0.76, 0);
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
 }
 
 function drawProjectile(ctx, proj) {
@@ -1098,9 +670,4 @@ function drawProjectile(ctx, proj) {
   }
 
   ctx.restore();
-}
-
-function hash2D(x, y) {
-  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
-  return n - Math.floor(n);
 }

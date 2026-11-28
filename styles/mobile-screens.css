@@ -1,0 +1,197 @@
+.mobile-screen-only { display: none; }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .screen-page {
+    width: min(100%, 1150px);
+    max-height: calc(100dvh - var(--pati-safe-top, 0px) - var(--pati-safe-bottom, 0px));
+    padding: 5px;
+  }
+
+  .screen-page .subpage-shell {
+    width: 100%;
+    max-height: calc(100dvh - 10px - var(--pati-safe-top, 0px) - var(--pati-safe-bottom, 0px));
+  }
+
+  .screen-page .subpage-header { min-height: 0; padding: 4px 7px; gap: 6px; }
+  .screen-page .subpage-title { font-size: clamp(16px, 2.5vw, 24px); line-height: 1.12; }
+  .screen-page :is(button, select):focus-visible,
+  .battle-shell button:focus-visible { outline: 2px solid #236482; outline-offset: 1px; }
+
+  .screen-page .subpage-header button,
+  .mobile-screen-only select,
+  select.mobile-screen-only {
+    min-height: 42px;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .mobile-screen-only select,
+  select.mobile-screen-only {
+    width: 100%;
+    padding: 3px 6px;
+    border: 1px solid #95704b;
+    border-radius: 5px;
+    background: #fff2d4;
+    color: #432917;
+    font: 700 14px var(--font-sans);
+  }
+
+  /* Ana menü */
+  .hero-menu-screen {
+    width: calc(100% - 10px);
+    max-width: 1150px;
+    height: calc(100dvh - 10px - var(--pati-safe-top, 0px) - var(--pati-safe-bottom, 0px));
+    min-height: 0;
+    margin: auto;
+    padding: 6px 10px;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .hero-menu-screen .hero-main-grid {
+    grid-template-columns: minmax(0, clamp(240px, 47%, 460px)) minmax(0, 1fr);
+    align-content: center;
+    justify-content: stretch;
+    padding: 0;
+  }
+
+  .hero-menu-screen .hero-signpost-col {
+    transform: none;
+    gap: 7px;
+    padding: 8px;
+  }
+
+  .hero-menu-screen .hero-game-title {
+    font-size: clamp(25px, 5.2vw, 42px);
+    white-space: normal;
+    line-height: 1;
+  }
+
+  .hero-menu-screen .signpost-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+
+  .hero-menu-screen .signpost-nav .plank-btn {
+    min-height: 44px;
+    min-width: 0;
+    justify-content: flex-start;
+    padding: 4px 5px;
+    gap: 4px;
+    transform: none;
+    white-space: normal;
+  }
+  .hero-menu-screen .signpost-nav canvas { width: 17px !important; height: 17px !important; flex-shrink: 0; }
+  .hero-menu-screen :is(.plank-copy strong, .plank-btn-text) { font-size: clamp(13px, 2.1vw, 19px); line-height: 1.16; }
+  .hero-menu-screen .hero-audio-cluster .hud-pill-btn { min-height: 42px; padding-inline: 6px; }
+
+  /* Sefer */
+  #screenStageSelect .subpage-shell { height: calc(100dvh - 10px - var(--pati-safe-top, 0px) - var(--pati-safe-bottom, 0px)); }
+  #screenStageSelect .campaign-workspace {
+    grid-template-columns: minmax(0, 1fr) clamp(194px, 38%, 340px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 6px;
+    padding: 5px;
+    overflow: hidden;
+  }
+
+  #screenStageSelect .overland-map-wrap {
+    width: min(100%, calc((100dvh - 103px) * 760 / 480));
+    justify-self: center;
+  }
+
+  #screenStageSelect :is(.campaign-preview, .campaign-picker, .briefing-desc, .difficulty-selector) { display: none; }
+
+  #screenStageSelect .stage-briefing-panel {
+    min-height: 0;
+    align-self: stretch;
+  }
+  #screenStageSelect .campaign-briefing-body { overflow: visible; padding: 4px 6px 0; }
+  .campaign-stage-nav button { width: 39px; height: 39px; }
+  .campaign-stage-facts { margin-block: 4px; }
+  #screenStageSelect .briefing-title { font-size: clamp(15px, 2.5vw, 23px); overflow-wrap: anywhere; }
+  #stageInfoBtn { display: block; min-height: 34px; margin: 0 6px; padding: 2px 4px; }
+  #campaignDifficultyPicker { display: block; min-height: 37px; }
+  .briefing-diff-block { margin-top: 0; padding: 3px 6px 5px; border: none; }
+  .briefing-diff-label { margin-bottom: 2px; }
+  .campaign-difficulty-summary { margin-top: 2px; font-size: 11px; }
+  .campaign-actions { margin-top: auto; padding: 4px 5px 5px; }
+  .campaign-actions button { flex: 1 1 0; min-height: 42px; padding-inline: 4px; white-space: normal; line-height: 1.13; }
+
+  /* Ansiklopedi */
+  #screenCodex .subpage-header { flex-wrap: nowrap; }
+  #screenCodex .subpage-title { flex: 1; }
+  #screenCodex .codex-tabs { flex-shrink: 0; width: auto; }
+  #screenCodex .codex-tabs button { padding-inline: 6px; }
+  .codex-mobile-tools { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 5px; padding: 5px 7px 0; }
+  #screenCodex .subpage-body { padding: 5px 7px 7px; }
+  #screenCodex .codex-layout { display: block; }
+  #screenCodex .codex-grid,
+  #screenCodex .variant-switcher,
+  #screenCodex .codex-tree .codex-section-heading { display: none; }
+  #screenCodex .codex-detail-pane { padding: 7px; }
+  #screenCodex .codex-hero { grid-template-columns: clamp(52px, 22dvh, 118px) minmax(0, 1fr); gap: 8px; }
+  #screenCodex .codex-showcase-canvas { width: 100% !important; height: auto !important; }
+  #screenCodex .codex-hero-copy { min-width: 0; }
+  #screenCodex .codex-hero h3 { font-size: clamp(16px, 3vw, 24px); overflow-wrap: anywhere; }
+  #screenCodex .codex-badges-row { gap: 3px; }
+  #screenCodex .codex-tag { white-space: normal; }
+  #screenCodex .codex-detail-pane[data-section='overview'] :is(.codex-tree, .codex-pest-stats, .codex-counter-box),
+  #screenCodex .codex-detail-pane:not([data-section='overview']) :is(.codex-desc, .codex-role-line, .codex-badges-row),
+  #screenCodex [data-level] { display: none; }
+
+  #screenCodex :is(.codex-tier-list, .codex-spec-split) { display: block; margin: 0; }
+  #screenCodex [data-section='1'] [data-level='1'],
+  #screenCodex [data-section='2'] [data-level='2'],
+  #screenCodex [data-section='3'] [data-level='3'],
+  #screenCodex [data-section='4A'] [data-level='4A'],
+  #screenCodex [data-section='4B'] [data-level='4B'] { display: block; }
+  #screenCodex [data-section='stats'] .codex-counter-box,
+  #screenCodex [data-section='tactics'] .codex-pest-stats { display: none; }
+  #screenCodex .codex-tree { padding: 0; margin: 5px 0 0; }
+  #screenCodex .codex-tier-head { flex-wrap: wrap; gap: 3px; }
+  #screenCodex .codex-tier-stats { white-space: normal; }
+  #screenCodex .codex-pest-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-block: 4px; gap: 4px; }
+  #screenCodex .codex-counter-box { padding: 5px; }
+
+  #catInfoDialog .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    margin-block: 6px;
+  }
+  #catInfoDialog .stat-cell dd { white-space: normal; }
+
+  /* Ayarlar */
+  .settings-pages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 5px 7px 0; }
+  #settingsPages button { min-width: 0; min-height: 41px; padding: 3px 4px; white-space: normal; }
+  #screenSettings .subpage-body { padding: 5px 7px 7px; }
+  #screenSettings .settings-grid { display: block; }
+  #screenSettings .settings-card { gap: 4px; padding: 6px; }
+  #screenSettings .settings-card h3 { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  #screenSettings .settings-grid[data-page='audio'] .settings-card:not([data-settings-card='audio']),
+  #screenSettings .settings-grid[data-page='gameplay'] .settings-card:not([data-settings-card='gameplay']),
+  #screenSettings .settings-grid[data-page='controls'] .settings-card:not([data-settings-card='controls']),
+  #screenSettings .settings-grid[data-page='save'] .settings-card:not([data-settings-card='save']) { display: none; }
+  #screenSettings .setting-row { flex-wrap: nowrap; gap: 5px; padding: 3px 5px; }
+  #screenSettings :is(.setting-row button, .btn-danger-outline) { min-height: 40px; padding: 3px 6px; white-space: normal; line-height: 1.13; }
+  #screenSettings .setting-row > button { flex: 0 0 64px; }
+  #screenSettings .setting-row-label { flex: 1; }
+  #screenSettings .setting-inline-controls { flex: 0 1 auto; gap: 4px; }
+  #screenSettings .setting-inline-controls .volume-slider { width: clamp(58px, 15vw, 180px); margin: 10px 4px; }
+  #screenSettings .settings-controls-card:has(.keyboard-controls[open]) .touch-controls { display: none; }
+  #screenSettings .keyboard-controls .controls-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  #screenSettings .controls-list li { padding: 2px 4px; gap: 3px; font-size: 11px; line-height: 1.13; }
+  #screenSettings .controls-list li > :last-child:not(:first-child) { white-space: nowrap; }
+  #screenSettings .controls-list kbd { height: 19px; padding-inline: 4px; min-width: 0; }
+}
+
+@media (orientation: landscape) and (max-height: 330px) {
+  #screenStageSelect .campaign-stage-nav button { height: 34px; }
+  #screenStageSelect .campaign-stage-facts div { display: flex; justify-content: center; align-items: baseline; gap: 3px; }
+  #screenStageSelect .campaign-stage-facts dd { font-size: 12px; }
+  #screenStageSelect .campaign-map-legend { min-height: 22px; }
+  #screenStageSelect .campaign-actions button { min-height: 41px; }
+  #screenCodex .codex-hero { grid-template-columns: 50px minmax(0, 1fr); }
+  #screenCodex .codex-pest-stats dt, #screenCodex .codex-pest-stats dd { font-size: 11px; }
+}

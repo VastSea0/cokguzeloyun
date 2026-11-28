@@ -197,11 +197,10 @@ export class EffectsManager {
       radius,
       side,
       fullCircle,
-      isCrit,
       color: isCrit ? '#ffe47a' : '#fff9eb',
-      glowColor: isCrit ? '#e66c1f' : '#d99b4e',
-      life: fullCircle ? 0.26 : 0.2,
-      maxLife: fullCircle ? 0.26 : 0.2,
+      edgeColor: isCrit ? '#a75332' : '#8a6245',
+      life: fullCircle ? 0.27 : 0.18,
+      maxLife: fullCircle ? 0.27 : 0.18,
       doubleClaw: level >= 3,
     });
 
@@ -321,7 +320,7 @@ export class EffectsManager {
     this.lightnings.push({
       segments: [[{ x: fromX, y: fromY }, { x: toX, y: toY }]],
       color: '#d9fff8',
-      glowColor: '#3fd4b8',
+      edgeColor: '#437e69',
       life: 0.24,
       maxLife: 0.24,
     });
@@ -347,7 +346,7 @@ export class EffectsManager {
     this.lightnings.push({
       segments,
       color: isHighVoltage ? '#fff3a8' : '#e6f9ff',
-      glowColor: isHighVoltage ? '#f59f28' : '#3db8f5',
+      edgeColor: isHighVoltage ? '#ad603d' : '#4f7791',
       life: 0.22,
       maxLife: 0.22,
     });
@@ -358,6 +357,7 @@ export class EffectsManager {
   }
 
   spawnYarnImpact(x, y, color, splashRadius = 0) {
+    this.spawnImpactMark(x, y, color, 8, 'knot');
     if (splashRadius > 0) {
       this.rings.push({
         x,
@@ -371,8 +371,8 @@ export class EffectsManager {
       });
     }
 
-    for (let i = 0; i < 9; i++) {
-      const a = (Math.PI * 2 * i) / 9 + (Math.random() - 0.5) * 0.3;
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6 + (Math.random() - 0.5) * 0.3;
       const spd = 42 + Math.random() * 68;
       this.particles.push(
         new Particle({
@@ -418,26 +418,11 @@ export class EffectsManager {
       maxLife: 0.36,
     });
 
-    this.particles.push(
-      new Particle({
-        x,
-        y,
-        vx: 0,
-        vy: 0,
-        size: Math.min(26, radius * 0.42),
-        endSize: 2,
-        color: '#ffe596',
-        alpha: 0.92,
-        life: 0.2,
-        drag: 1,
-        rotation: Math.random() * Math.PI,
-        spin: 4,
-        shape: 'starburst',
-      })
-    );
+    this.spawnImpactMark(x, y - 6, '#ffda87', Math.min(27, radius * 0.43));
+    this.spawnDustPuffs(x, y, Math.min(14, radius * 0.19), '#d4b384', 5);
 
-    for (let i = 0; i < 16; i++) {
-      const a = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.25;
+    for (let i = 0; i < 9; i++) {
+      const a = (Math.PI * 2 * i) / 9 + (Math.random() - 0.5) * 0.25;
       const spd = 65 + Math.random() * (radius * 1.35);
       const isScale = i % 2 === 0;
       this.particles.push(
@@ -454,29 +439,14 @@ export class EffectsManager {
           drag: 3.8,
           rotation: a,
           spin: (Math.random() - 0.5) * 8,
-          shape: isScale ? 'shard' : 'circle',
+          shape: isScale ? 'shard' : 'puff',
         })
       );
     }
   }
 
   spawnPierceSpark(x, y, angle) {
-    this.particles.push(
-      new Particle({
-        x,
-        y,
-        vx: 0,
-        vy: 0,
-        size: 8.5,
-        endSize: 1.5,
-        color: '#d9f7ff',
-        alpha: 0.9,
-        life: 0.18,
-        drag: 2,
-        rotation: angle,
-        shape: 'starburst',
-      })
-    );
+    this.spawnImpactMark(x, y, '#c9e3dd', 9, 'hit', angle);
 
     for (let i = 0; i < 5; i++) {
       const spread = angle + (Math.random() - 0.5) * 0.8;
@@ -500,30 +470,44 @@ export class EffectsManager {
     }
   }
 
-  spawnPestHit(x, y, bodyColor, resisted = false) {
-    for (let i = 0; i < 4; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = 35 + Math.random() * 55;
-      this.particles.push(
-        new Particle({
-          x,
-          y,
-          vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd,
-          size: 3.6,
-          endSize: 0.6,
-          color: resisted ? '#cfd2de' : bodyColor,
-          alpha: 0.86,
-          life: 0.2,
-          drag: 4.0,
-          shape: 'shard',
-          rotation: a,
-        })
-      );
+  spawnImpactMark(x, y, color, size, shape = 'hit', rotation = 0) {
+    this.particles.push(new Particle({
+      x, y, color, size, endSize: size * 1.32, life: shape === 'knot' ? 0.2 : 0.15,
+      shape, rotation,
+    }));
+  }
+
+  spawnDustPuffs(x, y, size, color, count) {
+    for (let i = 0; i < count; i++) {
+      const angle = -Math.PI / 3 + i * Math.PI * 2 / count;
+      this.particles.push(new Particle({
+        x: x + Math.cos(angle) * size * 0.45,
+        y: y + Math.sin(angle) * size * 0.45,
+        vx: Math.cos(angle) * 47,
+        vy: Math.sin(angle) * 33 - 24,
+        size,
+        endSize: size * 1.6,
+        color,
+        alpha: 0.84,
+        life: 0.27 + i * 0.025,
+        shape: 'puff',
+        rotation: angle,
+      }));
     }
   }
 
-  spawnPestDefeat(x, y, pest, rewardEarned) {
+  spawnPestHit(x, y, resisted = false, critical = false) {
+    const color = resisted ? '#dbded2' : critical ? '#ffd475' : '#fff0ca';
+    this.spawnImpactMark(x, y, color, critical ? 13 : resisted ? 9 : 7, resisted ? 'ricochet' : 'hit');
+    for (const direction of [-1, 1]) {
+      this.particles.push(new Particle({
+        x, y, vx: direction * 42, vy: -40, size: 3, endSize: 0.5,
+        color, life: 0.16, shape: 'shard', rotation: direction,
+      }));
+    }
+  }
+
+  spawnPestDefeat(x, y, pest, rewardEarned, lift = 0) {
     if (pest.isBoss) {
       this.triggerShake(7.2, 0.4);
     }
@@ -540,46 +524,16 @@ export class EffectsManager {
       });
     }
 
-    this.rings.push({
-      x,
-      y,
-      startRadius: 6,
-      endRadius: pest.radius * 2.2,
-      color: pest.isBoss ? '#ffd166' : '#f5dfb5',
-      lineWidth: pest.isBoss ? 3.8 : 2.2,
-      life: 0.3,
-      maxLife: 0.3,
-    });
-
-    const count = pest.isBoss ? 24 : 10;
-    for (let i = 0; i < count; i++) {
-      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.3;
-      const spd = (pest.isBoss ? 85 : 46) + Math.random() * 75;
-      this.particles.push(
-        new Particle({
-          x,
-          y,
-          vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd,
-          size: pest.isBoss ? 6.8 : 4.6,
-          endSize: 0.8,
-          color: i % 3 === 0 ? pest.palette.highlight : pest.palette.body,
-          alpha: 0.92,
-          life: pest.isBoss ? 0.58 : 0.35,
-          drag: 3.3,
-          rotation: a,
-          spin: (Math.random() - 0.5) * 10,
-          shape: i % 4 === 0 ? 'starburst' : 'shard',
-        })
-      );
-    }
+    const impactY = y + lift;
+    this.spawnImpactMark(x, impactY, pest.isBoss ? '#ffcf79' : '#f4deb4', pest.isBoss ? 22 : 10);
+    this.spawnDustPuffs(x, impactY, pest.isBoss ? 13 : 6.5, '#e1cea6', pest.isBoss ? 6 : 3);
 
     if (this.enableFloatingNumbers && rewardEarned > 0) {
       const bonusColored = rewardEarned > pest.reward;
       this.particles.push(
         new Particle({
           x,
-          y: y - pest.radius,
+          y: impactY - pest.radius,
           vx: 0,
           vy: -36,
           life: 0.72,
@@ -758,8 +712,8 @@ export class EffectsManager {
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-        ctx.strokeStyle = bolt.glowColor;
-        ctx.lineWidth = 5.6;
+        ctx.strokeStyle = bolt.edgeColor;
+        ctx.lineWidth = 5.2;
         ctx.stroke();
 
         ctx.strokeStyle = bolt.color;
@@ -792,7 +746,9 @@ export class EffectsManager {
         ctx.rotate(p.rotation);
         ctx.fillStyle = p.color;
 
-        if (p.shape === 'fur') {
+        if (p.shape === 'hit' || p.shape === 'ricochet' || p.shape === 'knot' || p.shape === 'puff') {
+          drawImpactShape(ctx, p.shape, sz, t, alpha);
+        } else if (p.shape === 'fur') {
           ctx.beginPath();
           ctx.ellipse(0, 0, sz * 1.28, sz * 0.48, 0, 0, Math.PI * 2);
           ctx.fill();
@@ -879,38 +835,62 @@ function buildJaggedBolt(p1, p2, subdivisions = 6) {
 function drawSlashArc(ctx, slash, t) {
   ctx.save();
   ctx.translate(slash.x, slash.y);
-  ctx.rotate(slash.angle + (slash.fullCircle ? t * 2.4 : 0));
-  ctx.globalAlpha = (1 - t) * 0.94;
+  ctx.rotate(slash.angle + (slash.fullCircle ? t * 2.8 : 0));
+  ctx.scale(1, slash.side);
+  ctx.globalAlpha = t < 0.54 ? 0.96 : (1 - t) / 0.48;
+  ctx.lineJoin = 'round';
+  const radius = slash.radius * (t < 0.35 ? 0.78 : 1);
+  const offsets = slash.doubleClaw ? [-7, 0, 7] : [-3.5, 3.5];
 
-  const startA = slash.fullCircle ? 0 : -0.64;
-  const endA = slash.fullCircle ? Math.PI * 1.88 : 0.64;
-  const r = slash.radius * (0.76 + t * 0.26);
-
-  // Hilal biçimli pençe rüzgar dalgası dolgusu
-  if (!slash.fullCircle) {
+  for (const offset of offsets) {
+    const r = Math.max(7, radius + offset);
+    const start = slash.fullCircle ? 0 : -0.68 - offset * 0.014;
+    const end = slash.fullCircle ? Math.PI * 1.87 : 0.51 - offset * 0.028;
     ctx.beginPath();
-    ctx.arc(4, 0, Math.max(8, r + 3), startA, endA);
-    ctx.arc(1, 0, Math.max(5, r - 6), endA, startA, true);
+    ctx.arc(0, 0, r, start, end);
+    const innerEnd = end - 0.17;
+    const innerStart = start + 0.1;
+    ctx.quadraticCurveTo(
+      Math.cos(end - 0.035) * (r - 2),
+      Math.sin(end - 0.035) * (r - 2),
+      Math.cos(innerEnd) * (r - 5),
+      Math.sin(innerEnd) * (r - 5)
+    );
+    ctx.arc(0, 0, r - 5, innerEnd, innerStart, true);
     ctx.closePath();
-    ctx.fillStyle = slash.isCrit ? 'rgba(255, 214, 92, 0.34)' : 'rgba(255, 248, 226, 0.26)';
+    ctx.fillStyle = slash.color;
+    ctx.strokeStyle = slash.edgeColor;
+    ctx.lineWidth = 1.8;
     ctx.fill();
-  }
-
-  const offsets = slash.doubleClaw ? [-4, 0, 4] : [-2.2, 2.2];
-  for (const dr of offsets) {
-    ctx.beginPath();
-    ctx.arc(slash.fullCircle ? 0 : 4, 0, Math.max(6, r + dr), startA, endA);
-    ctx.strokeStyle = slash.glowColor;
-    ctx.lineWidth = 5.2 * (1 - t * 0.5);
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(slash.fullCircle ? 0 : 4, 0, Math.max(6, r + dr), startA + 0.08, endA - 0.08);
-    ctx.strokeStyle = slash.color;
-    ctx.lineWidth = 2.5 * (1 - t * 0.4);
     ctx.stroke();
   }
-
   ctx.restore();
+}
+
+const IMPACT_PATHS = {
+  hit: new Path2D('M-1 -0.12 L-0.39 -0.49 L-0.34 -1 L0.14 -0.62 L0.73 -0.88 L0.64 -0.27 L1.1 0.03 L0.54 0.24 L0.45 0.85 L0.02 0.54 L-0.41 0.92 L-0.59 0.32Z'),
+  ricochet: new Path2D('M-0.94 -0.8 L-0.2 -0.27 L0.2 -0.9 L0.32 -0.24 L0.97 -0.39 L0.54 0.04 L0.79 0.42 L0.14 0.38 L-0.17 0.84 L-0.29 0.23 L-1 0.14 L-0.53 -0.16Z'),
+  knot: new Path2D('M-0.11 -0.26 C-0.88 -1.32 -1.25 -0.2 -0.74 0.22 C-0.17 0.69 0.83 -0.69 0.96 -0.03 C1.09 0.64 -0.01 0.84 -0.11 -0.26 M-0.11 -0.26 Q0.11 0.87 0.62 0.92'),
+  puff: new Path2D('M-0.96 0.12 Q-1.13 -0.43 -0.56 -0.48 Q-0.53 -1.06 0.04 -0.9 Q0.47 -1 0.63 -0.56 Q1.14 -0.42 0.93 0.13 Q1.02 0.59 0.53 0.65 Q0.24 1.04 -0.19 0.79 Q-0.63 0.87 -0.69 0.53 Q-1 0.49 -0.96 0.12Z'),
+};
+
+function drawImpactShape(ctx, shape, size, progress, alpha) {
+  const pose = progress < 0.3 ? 0.82 : 1;
+  ctx.scale(size * pose, size * pose);
+  ctx.globalAlpha = shape === 'puff' ? alpha : progress < 0.56 ? 1 : alpha * 1.7;
+  ctx.strokeStyle = '#5b412e';
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1.55 / size;
+  const path = IMPACT_PATHS[shape];
+  if (shape === 'knot') {
+    ctx.lineWidth = 4.2 / size;
+    ctx.stroke(path);
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = 2.4 / size;
+    ctx.stroke(path);
+  } else {
+    ctx.fill(path);
+    ctx.stroke(path);
+  }
 }

@@ -1,0 +1,633 @@
+/* Kiler, çit ve sefer krokisi için ortak ceviz, kâğıt ve kehribar renkleri. */
+.hero-menu-screen,
+#screenStageSelect,
+.battle-shell {
+  --frame: #342112;
+  --walnut: #58371e;
+  --rim: #8b6037;
+  --paper: #f6ead1;
+  --paper-edge: #c9a469;
+  --gold: #df8b28;
+  --ink: #412917;
+}
+
+.hero-menu-screen {
+  isolation: isolate;
+  width: min(1200px, calc(100% - 38px));
+  height: min(720px, calc(100dvh - 38px));
+  min-height: min(520px, calc(100dvh - 38px));
+  margin: auto;
+  padding: clamp(13px, 2.3vw, 30px);
+  border: 5px solid var(--frame);
+  border-radius: 17px;
+  background: #749242;
+  box-shadow: 0 0 0 2px var(--rim), 0 13px 28px #1f200bbf;
+}
+
+.title-garden-canvas {
+  position: absolute;
+  z-index: -1;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+  object-position: right center;
+}
+
+.hero-top-bar {
+  justify-content: flex-end;
+}
+
+.hero-audio-cluster .hud-pill-btn {
+  border-radius: 6px;
+}
+
+.hero-main-grid {
+  grid-template-columns: minmax(250px, 375px) minmax(0, 1fr);
+}
+
+.hero-signpost-col {
+  justify-self: stretch;
+  gap: clamp(12px, 3.5vh, 27px);
+  padding: 19px 19px 22px;
+  border: 3px solid #382416;
+  border-radius: 13px 19px 11px 14px;
+  background: #593a22;
+  box-shadow: inset 0 2px #95633d, inset 0 -3px #3e2a1a, 4px 8px #34261869;
+  transform: rotate(-0.8deg);
+}
+
+.hero-brand-emblem-wrap {
+  gap: 5px;
+}
+
+.hero-crest-canvas {
+  width: clamp(56px, 6.5vw, 88px) !important;
+  height: auto !important;
+  filter: none;
+}
+
+.hero-game-title {
+  color: #ffe6a9;
+  font-size: clamp(2.45rem, 4.4vw, 4.2rem);
+  margin: 0 0 5px;
+  letter-spacing: -0.055em;
+  text-shadow: 0 3px #3d2417;
+}
+
+.signpost-nav {
+  gap: 8px;
+  padding-left: 0;
+}
+
+.signpost-nav::before,
+.plank-btn::before {
+  display: none;
+}
+
+.signpost-nav .plank-btn {
+  min-height: 45px;
+  padding: 7px 13px;
+  border-radius: 5px 8px 6px 7px;
+  box-shadow: inset 0 2px #ffffff27, 0 3px #352416;
+  animation: none;
+}
+
+.signpost-nav .plank-btn--primary {
+  min-height: 53px;
+  background: linear-gradient(180deg, #e69935, #b65f18);
+}
+
+body:has(.battle-shell:not([hidden])) {
+  min-height: 100dvh;
+  align-items: safe center;
+  overflow-y: auto;
+}
+
+.battle-shell {
+  --battle-rail: clamp(220px, 25vw, 345px);
+  --battle-height-reserve: 151px;
+  container: battle / inline-size;
+  width: min(calc(100% - 24px), calc((100dvh - var(--battle-height-reserve)) * 1.5 + var(--battle-rail) + 24px));
+  min-height: 0;
+  max-height: none;
+  height: auto;
+  margin-block: 8px;
+  padding: 0;
+  gap: 10px;
+}
+
+.battle-shell .play-workspace {
+  grid-template-columns: minmax(0, 1fr) var(--battle-rail);
+  gap: 10px;
+}
+
+.battle-shell .top-hud {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  min-height: 53px;
+  height: auto;
+  padding: 6px 9px;
+  border: 3px solid var(--frame);
+  border-radius: 10px;
+  background: var(--walnut);
+  box-shadow: inset 0 2px var(--rim), 0 3px #241708;
+}
+
+.battle-shell .brand-cluster {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.battle-shell .brand-plaque {
+  min-width: 0;
+  border-radius: 6px;
+}
+
+.battle-shell #brandEmblem {
+  flex: none;
+}
+
+.battle-shell .brand-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.18;
+}
+
+.battle-shell .vitals-and-wave {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.battle-shell .controls-cluster {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+@container battle (min-width: 1110px) {
+  .battle-shell .top-hud {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .battle-shell .vitals-and-wave {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .battle-shell .controls-cluster {
+    grid-column: 3;
+  }
+}
+
+@container battle (max-width: 1109px) {
+  .battle-shell .pennant-canvas,
+  .battle-shell #brandEmblem,
+  .battle-shell .shortcut-strip,
+  .battle-shell #volumeSlider,
+  .battle-shell #restartBtn {
+    display: none;
+  }
+}
+
+.battle-shell .brand-subtitle {
+  display: none;
+}
+
+.battle-shell .vitals-and-wave,
+.battle-shell .vitals-strip,
+.battle-shell .controls-cluster {
+  gap: 5px;
+}
+
+.battle-shell .top-hud .hud-pill-btn,
+.battle-shell .top-hud .vital-pill,
+.battle-shell .top-hud .btn-wave-cta,
+.battle-shell .audio-pill {
+  min-height: 32px;
+  height: auto;
+  padding: 3px 7px;
+  border-radius: 5px 6px;
+  border: 1.5px solid #3a2515;
+  background: var(--paper);
+  box-shadow: 0 2px #321f13;
+}
+
+.battle-shell .top-hud .btn-wave-cta {
+  background: linear-gradient(#eda347, #c96b23);
+  animation: none;
+}
+
+.battle-shell .top-hud .btn-wave-cta:not(:disabled):hover {
+  background: #eaa145;
+}
+
+.battle-shell .top-hud .btn-wave-cta:disabled {
+  background: #886b4d;
+}
+
+.battle-shell .stage-column {
+  padding: 5px 5px 0;
+  border: 3px solid var(--frame);
+  border-radius: 11px;
+  background: var(--walnut);
+  box-shadow: inset 0 2px var(--rim), 0 3px #241708;
+}
+
+.battle-shell .canvas-frame {
+  flex: none;
+  aspect-ratio: 3 / 2;
+  border-radius: 6px;
+  background: #3e5f2e;
+}
+
+.battle-shell #gameCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.battle-shell .stage-footer {
+  height: auto;
+  min-height: 34px;
+  flex-wrap: wrap;
+}
+
+.battle-shell .footer-right-btns {
+  margin-inline-start: auto;
+}
+
+.battle-shell .shortcut-strip {
+  flex-wrap: wrap;
+  gap: 3px 9px;
+  overflow: visible;
+}
+
+.battle-shell .command-sidebar {
+  contain: size;
+  overflow: auto;
+  gap: 8px;
+}
+
+.battle-shell .roster-card {
+  filter: none;
+}
+
+.battle-shell .sidebar-tabs {
+  gap: 3px;
+  padding-inline: 3px;
+}
+
+.battle-shell .sidebar-tab {
+  height: 29px;
+  border-radius: 5px 7px 0 0;
+}
+
+.battle-shell .sidebar-tab.is-active {
+  height: 31px;
+  background: var(--paper);
+}
+
+.battle-shell .roster-body,
+.battle-shell .context-card {
+  padding: 6px;
+  background: var(--paper);
+  border-radius: 8px;
+  border: 2px solid var(--frame);
+  box-shadow: 0 3px #39251788;
+}
+
+.battle-shell .context-card {
+  flex: none;
+}
+
+.battle-shell .ornament-divider {
+  display: none;
+}
+
+.battle-shell .garden-hint {
+  display: block;
+  margin: 6px 1px 1px;
+  padding: 5px 6px;
+  border-left: 3px solid #b4874b;
+  color: #58371e;
+  font-family: Georgia, serif;
+  font-size: 0.9rem;
+  font-weight: bold;
+  line-height: 1.24;
+}
+
+.battle-shell .garden-hint:empty,
+.battle-shell .roster-body:has(#catRoster[hidden]) .garden-hint {
+  display: none;
+}
+
+.battle-shell .cat-roster {
+  gap: 4px;
+}
+
+.battle-shell .cat-slot {
+  grid-template-columns: 37px minmax(0, 1fr);
+  gap: 5px;
+  min-height: 49px;
+  padding: 3px 4px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 5px;
+  background: #fcf2db;
+  box-shadow: 0 1px #af8c5a70;
+}
+
+.battle-shell .cat-slot:hover:not(.is-unaffordable) {
+  background: #fff6de;
+}
+
+.battle-shell .cat-slot.is-selected,
+.battle-shell .cat-slot.is-selected:hover {
+  background: #f7d78c;
+  border-color: #9e6a32;
+}
+
+.battle-shell .cat-slot-portrait,
+.battle-shell .cat-portrait-wrap {
+  width: 37px;
+  height: 37px;
+}
+
+.battle-shell .cat-slot-portrait {
+  border-radius: 4px;
+  background: #e9d5a9;
+}
+
+.battle-shell .cat-cost-pill {
+  background: #f5d286;
+}
+
+.battle-shell .card-banner {
+  min-height: 33px;
+  padding: 4px 6px;
+  border-radius: 5px;
+}
+
+.battle-shell .pest-preview-item {
+  background: #faf0d8;
+}
+
+.battle-shell .pest-preview-trait,
+.battle-shell .preview-mastery-hint,
+.battle-shell.garden-intro #intelDescription,
+.battle-shell.garden-intro .inspector-identity,
+.battle-shell.garden-intro #inspStatGrid,
+.battle-shell.garden-intro .upgrade-box-head,
+.battle-shell.garden-intro #nextUpgradeSummary {
+  display: none;
+}
+
+.battle-shell.garden-intro .upgrade-roadmap-box {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.battle-shell .wave-banner {
+  top: 7px;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: #64401ff0;
+  border-color: #ddac60;
+}
+
+.battle-shell .wave-banner.has-boss {
+  background: #743829f5;
+  border-color: #e4a34f;
+}
+
+.battle-shell .wave-banner-sub:empty {
+  display: none;
+}
+
+.battle-shell .stage-overlay {
+  padding: 7px;
+}
+
+.battle-shell .overlay-plaque {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+@media (max-width: 680px) {
+  .hero-menu-screen {
+    width: calc(100% - 14px);
+    margin-block: 7px;
+    min-height: calc(100dvh - 14px);
+    height: auto;
+    padding: 8px;
+  }
+
+  .title-garden-canvas {
+    height: 72% !important;
+    object-position: 77% 50%;
+    mask-image: linear-gradient(#000 84%, transparent);
+  }
+
+  .hero-main-grid {
+    grid-template-columns: minmax(0, 320px);
+    align-content: end;
+    justify-content: center;
+    padding: 21vh 9px 7px;
+  }
+
+  .hero-signpost-col {
+    gap: 8px;
+    padding: 10px;
+    background: #593a22f5;
+  }
+
+  .battle-shell {
+    width: calc(100% - 12px);
+    margin-block: 6px;
+  }
+
+  .battle-shell .play-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .battle-shell .top-hud {
+    justify-content: flex-start;
+  }
+
+  .battle-shell .brand-cluster {
+    grid-column: 1 / -1;
+  }
+
+  .battle-shell .brand-title {
+    font-size: 0.95rem;
+    white-space: normal;
+  }
+
+  .battle-shell .top-hud .controls-cluster {
+    display: none;
+  }
+
+  .battle-shell .command-sidebar {
+    contain: none;
+    overflow: visible;
+  }
+
+  .battle-shell .cat-roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .battle-shell .context-card {
+    max-height: min(46dvh, 340px);
+  }
+
+  .battle-shell[data-context='inspector'] .context-card {
+    position: sticky;
+    bottom: 3px;
+    z-index: 8;
+  }
+}
+
+@media (max-width: 440px) {
+  .battle-shell .vital-label {
+    display: none;
+  }
+
+  .battle-shell .vital-pill canvas {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .hero-menu-screen {
+    min-height: 0;
+    width: min(100% - 18px, 940px);
+    height: calc(100dvh - 18px);
+    padding: 6px 12px;
+    margin-block: 9px;
+  }
+
+  .title-garden-canvas {
+    height: 100% !important;
+    mask-image: none;
+  }
+
+  .hero-main-grid {
+    grid-template-columns: minmax(200px, 280px) 1fr;
+    padding: 0;
+  }
+
+  .hero-signpost-col {
+    gap: 6px;
+    padding: 9px 12px;
+  }
+
+  .hero-crest-canvas {
+    width: 53px !important;
+  }
+
+  .hero-game-title {
+    font-size: 2.45rem;
+  }
+
+  .signpost-nav .plank-btn {
+    min-height: 34px;
+    padding: 3px 8px;
+  }
+
+}
+
+@media (min-width: 581px) and (max-height: 560px) and (orientation: landscape) {
+  .battle-shell {
+    --battle-rail: clamp(193px, 27vw, 240px);
+    --battle-height-reserve: 100px;
+    width: min(calc(100% - 12px), calc((100dvh - var(--battle-height-reserve)) * 1.5 + var(--battle-rail) + 20px));
+    margin-block: 5px;
+    gap: 6px;
+  }
+
+  .battle-shell .top-hud {
+    min-height: 38px;
+    padding: 3px 5px;
+    gap: 4px;
+  }
+
+  .battle-shell .brand-cluster {
+    grid-column: 1;
+  }
+
+  .battle-shell .top-hud .controls-cluster {
+    display: flex;
+  }
+
+  .battle-shell .brand-title {
+    font-size: 0.88rem;
+    white-space: normal;
+  }
+
+  .battle-shell .brand-plaque {
+    padding: 3px;
+  }
+
+  .battle-shell .vital-label,
+  .battle-shell .top-hud #restartBtn,
+  .battle-shell .top-hud .audio-pill,
+  .battle-shell .stage-footer {
+    display: none;
+  }
+
+  .battle-shell .top-hud .hud-pill-btn,
+  .battle-shell .top-hud .vital-pill,
+  .battle-shell .top-hud .btn-wave-cta {
+    min-height: 28px;
+    padding: 2px 4px;
+  }
+
+  .battle-shell .vital-pill canvas {
+    width: 17px;
+    height: 17px;
+  }
+
+  .battle-shell .play-workspace {
+    grid-template-columns: minmax(0, 1fr) var(--battle-rail);
+    gap: 6px;
+  }
+
+  .battle-shell .stage-column {
+    padding: 3px;
+  }
+
+  .battle-shell .command-sidebar {
+    contain: size;
+    overflow: auto;
+  }
+
+  .battle-shell .cat-slot {
+    grid-template-columns: 29px minmax(0, 1fr);
+    min-height: 40px;
+    gap: 3px;
+  }
+
+  .battle-shell .cat-slot-portrait,
+  .battle-shell .cat-portrait-wrap {
+    width: 29px;
+    height: 29px;
+  }
+
+  .battle-shell .cat-slot-name,
+  .battle-shell .card-banner-title {
+    white-space: normal;
+    line-height: 1.1;
+  }
+
+  .battle-shell .cat-air-tag,
+  .battle-shell .cat-slot-role {
+    display: none;
+  }
+}

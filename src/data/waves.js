@@ -43,6 +43,75 @@ export const DIFFICULTIES = {
 
 export const DIFFICULTY_ORDER = ['normal', 'hard', 'nightmare', 'ironpaw'];
 
+const FRONT_GARDEN_WAVES = [
+  {
+    title: 'Çitin Altında',
+    description: 'Karıncalar geliyor!',
+    clearBonus: 27,
+    groups: [
+      { type: 'ant', count: 8, interval: 1.12, delay: 0.25, hpScale: 1 },
+    ],
+  },
+  {
+    title: 'Hızlı Misafirler',
+    description: 'Siyam’ın yumağı hızlı böcekleri yavaşlatır.',
+    clearBonus: 26,
+    groups: [
+      { type: 'roach', count: 5, interval: 1.35, delay: 0.3, hpScale: 1 },
+      { type: 'ant', count: 6, interval: 0.96, delay: 2.8, hpScale: 1 },
+    ],
+  },
+  {
+    title: 'Mama İçin Hücum',
+    description: 'Pençe ve yumak aynı virajı tutsun.',
+    clearBonus: 30,
+    groups: [
+      { type: 'ant', count: 11, interval: 0.68, delay: 0.25, hpScale: 1 },
+      { type: 'roach', count: 7, interval: 1.08, delay: 0.45, hpScale: 1.05 },
+    ],
+  },
+  {
+    title: 'Çitin Üstünden',
+    description: 'Arılar yolu kısaltıyor. Siyam veya Smokin’le havayı tut.',
+    clearBonus: 24,
+    groups: [
+      { type: 'ant', count: 9, interval: 0.62, delay: 0.25, hpScale: 1.12 },
+      { type: 'wasp', count: 5, interval: 1.00, delay: 0.65, hpScale: 1.04 },
+      { type: 'wasp', count: 3, interval: 0.82, delay: 1.35, hpScale: 1.08 },
+    ],
+  },
+  {
+    title: 'Kabukların Arkasında',
+    description: 'Yeşil şifacılar zırhlıları ayakta tutuyor. Smokin’in dikeni şifayı keser.',
+    clearBonus: 27,
+    groups: [
+      { type: 'pillbug', count: 5, interval: 1.10, delay: 0.25, hpScale: 1.12 },
+      { type: 'healer', count: 3, interval: 1.25, delay: 0.25, hpScale: 1.12 },
+      { type: 'beetle', count: 4, interval: 1.18, delay: 0.78, hpScale: 1.18 },
+    ],
+  },
+  {
+    title: 'Yapış Yapış',
+    description: 'Reçine kedileri yavaşlatır. Ankara’nın aurası yakındaki dostları temizler.',
+    clearBonus: 29,
+    groups: [
+      { type: 'spitter', count: 5, interval: 0.95, delay: 0.2, hpScale: 1.18 },
+      { type: 'roach', count: 11, interval: 0.51, delay: 0.5, hpScale: 1.2 },
+      { type: 'wasp', count: 7, interval: 0.67, delay: 0.7, hpScale: 1.22 },
+    ],
+  },
+  {
+    title: 'Çimlerin Altındaki Gölge',
+    description: 'Örümcekleri Ankara’nın aurası veya Calico’nun nanesi açığa çıkarır.',
+    clearBonus: 33,
+    groups: [
+      { type: 'spider', count: 9, interval: 0.77, delay: 0.2, hpScale: 1.26 },
+      { type: 'spitter', count: 5, interval: 0.92, delay: 0.55, hpScale: 1.26 },
+      { type: 'locust', count: 9, interval: 0.57, delay: 0.72, hpScale: 1.31 },
+    ],
+  },
+];
+
 const BASE_WAVE_BLUEPRINTS = [
   {
     number: 1,
@@ -237,7 +306,9 @@ export function buildWavesForStage(stageConfig) {
   const list = [];
   for (let w = 1; w <= totalWaves; w++) {
     let base;
-    if (w <= BASE_WAVE_BLUEPRINTS.length) {
+    if (stageConfig.id === 'stage1' && w <= FRONT_GARDEN_WAVES.length) {
+      base = FRONT_GARDEN_WAVES[w - 1];
+    } else if (w <= BASE_WAVE_BLUEPRINTS.length) {
       base = BASE_WAVE_BLUEPRINTS[w - 1];
     } else {
       base = createLateCampaignWave(w, w === totalWaves);

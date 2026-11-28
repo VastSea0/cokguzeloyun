@@ -1,4 +1,4 @@
-import { SELL_REFUND_RATIO } from '../data/cats.js';
+import { CAT_ATTACK_RELEASE, SELL_REFUND_RATIO } from '../data/cats.js';
 import { Projectile } from './Projectile.js';
 
 let nextCatId = 1;
@@ -48,6 +48,8 @@ export class Cat {
     this.placeDuration = 0.36;
     this.attackTimer = 0;
     this.attackDuration = 0.24;
+    this.pendingRelease = false;
+    this.trapAim = null;
     this.swipeSide = 1;
     this.shotCounter = 0;
   }
@@ -240,77 +242,87 @@ export class Cat {
     const wantedCount = this.stats.multiShot || 1;
     const targets = this.selectTargets(context.pests, context.tileSize, wantedCount);
 
+    if (this.isReleaseDue()) {
+      this.pendingRelease = false;
+      if (targets.length > 0) {
+        this.angle = Math.atan2(targets[0].y - this.y, targets[0].x - this.x);
+        this.releaseAttack(targets, context);
+      }
+    }
+
     if (targets.length > 0) {
       const mainTarget = targets[0];
       const desiredAngle = Math.atan2(mainTarget.y - this.y, mainTarget.x - this.x);
       this.angle = smoothAngle(this.angle, desiredAngle, Math.min(1, dt * 13));
 
       if (this.cooldown <= 0) {
-        this.performAttack(targets, context);
-        this.cooldown = 1 / this.effectiveFireRate;
+        this.beginAttack();
       }
     }
   }
 
   updateTrapLayer(dt, context) {
-    const targets = this.selectTargets(context.pests, context.tileSize, 1);
-    let aimPoint = null;
-
-    if (targets.length > 0) {
-      aimPoint = { x: targets[0].x, y: targets[0].y };
-    } else if (context.waveActive && context.pathPoints.length > 0) {
-      const rangePx = this.getRangePx(context.tileSize);
-      const inRangePts = context.pathPoints.filter(
-        (pt) => Math.hypot(pt.x - this.x, pt.y - this.y) <= rangePx
-      );
-      if (inRangePts.length > 0) {
-        aimPoint = inRangePts[this.shotCounter % inRangePts.length];
-      }
+    if (this.isReleaseDue()) {
+      this.pendingRelease = false;
+      const aim = this.trapAim;
+      this.trapAim = null;
+      this.shotCounter++;
+      this.angle = Math.atan2(aim.y - this.y, aim.x - this.x);
+      context.sound.playAttack(this.typeId);
+      const st = this.stats;
+      context.spawnProjectile(new Projectile({
+        kind: 'trapPouch',
+        ownerCat: this,
+        x: this.x + Math.cos(this.angle) * 18,
+        y: this.y + Math.sin(this.angle) * 18,
+        targetX: aim.x,
+        targetY: aim.y,
+        flightTime: 0.36,
+        damage: this.effectiveDamage,
+        trapRadius: st.trapRadius,
+        trapDuration: st.trapDuration,
+        trapSlow: st.trapSlow,
+        trapGoldBonus: st.goldBonus,
+        trapArmorMelt: st.trapArmorMelt || 0,
+      }));
     }
 
-    if (!aimPoint) return;
+    let aim = this.trapAim || this.selectTargets(context.pests, context.tileSize)[0];
+    if (!aim && context.waveActive) {
+      const rangePx = this.getRangePx(context.tileSize);
+      const path = context.pathPoints.filter(pt => Math.hypot(pt.x - this.x, pt.y - this.y) <= rangePx);
+      if (path.length) aim = path[this.shotCounter % path.length];
+    }
 
-    const desiredAngle = Math.atan2(aimPoint.y - this.y, aimPoint.x - this.x);
+    if (!aim) return;
+    const desiredAngle = Math.atan2(aim.y - this.y, aim.x - this.x);
     this.angle = smoothAngle(this.angle, desiredAngle, Math.min(1, dt * 10));
 
     if (this.cooldown <= 0) {
-      this.shotCounter++;
-      this.attackDuration = 0.26;
-      this.attackTimer = 0.26;
-      context.sound.playAttack(this.typeId);
-
-      const st = this.stats;
-      context.spawnProjectile(
-        new Projectile({
-          kind: 'trapPouch',
-          ownerCat: this,
-          x: this.x + Math.cos(this.angle) * 18,
-          y: this.y + Math.sin(this.angle) * 18,
-          targetX: aimPoint.x,
-          targetY: aimPoint.y,
-          flightTime: 0.36,
-          damage: this.effectiveDamage,
-          trapRadius: st.trapRadius,
-          trapDuration: st.trapDuration,
-          trapSlow: st.trapSlow,
-          trapGoldBonus: st.goldBonus,
-          trapArmorMelt: st.trapArmorMelt || 0,
-        })
-      );
-      this.cooldown = 1 / this.effectiveFireRate;
+      this.trapAim = { x: aim.x, y: aim.y };
+      this.beginAttack();
     }
   }
 
-  performAttack(targets, context) {
+  beginAttack() {
+    this.swipeSide *= -1;
+    this.attackDuration = Math.min(0.32, 0.55 / this.effectiveFireRate);
+    this.attackTimer = this.attackDuration;
+    this.pendingRelease = true;
+    this.cooldown = 1 / this.effectiveFireRate;
+  }
+
+  isReleaseDue() {
+    return this.pendingRelease &&
+      this.attackTimer <= this.attackDuration * (1 - CAT_ATTACK_RELEASE[this.typeId]);
+  }
+
+  releaseAttack(targets, context) {
     const stats = this.stats;
     const dmg = this.effectiveDamage;
     const primary = targets[0];
 
     this.shotCounter++;
-    this.swipeSide *= -1;
-    this.attackDuration = Math.min(0.28, 0.55 / this.effectiveFireRate);
-    this.attackTimer = this.attackDuration;
-
     context.sound.playAttack(this.typeId);
 
     const muzzleDist = 20;

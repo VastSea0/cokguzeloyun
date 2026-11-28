@@ -1,3 +1,9 @@
+// Normalized attack timings shared by the first garden’s poses and combat.
+export const CAT_ATTACK_RELEASE = {
+  tekir: 0.38, siyam: 0.54, smokin: 0.30, sarman: 0.58,
+  ankara: 0.48, van: 0.43, calico: 0.46, boz: 0.53,
+};
+
 /**
  * Sıkılaştırılmış, gerçek taktik gerektiren kedi dengesi (8 Tür + Sv.4 A/B Uzmanlık).
  */

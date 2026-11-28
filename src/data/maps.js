@@ -14,7 +14,7 @@ export const MAPS = {
     difficultyTag: 'Başlangıç · Tek Hat',
     worldPos: { x: 0.1, y: 0.72 },
     description:
-      'Çit kapısından sızan ilk istila kolu! Mamayı dikkatli harca; ilk dalgalardan itibaren sürüler ve hızlı koşucular birlikte gelir.',
+      'Böcekler çitin altından mama kilerine doğru yürüyor. İlk virajı Tekir’le tut, sonra Siyam’ın yumağıyla koşucuları yavaşlat.',
     paths: [
       [
         { col: 0, row: 2 }, { col: 1, row: 2 }, { col: 2, row: 2 }, { col: 3, row: 2 },

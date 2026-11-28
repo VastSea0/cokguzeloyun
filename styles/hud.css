@@ -1107,3 +1107,5 @@
     display: none;
   }
 }
+
+.mobile-battle-only { display: none; }
